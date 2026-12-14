@@ -118,7 +118,7 @@ const App = () => {
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center gap-2 text-indigo-600">
             <Shield size={28} />
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">SafeVault</h1>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">Koshak</h1>
           </div>
           <button
             onClick={() => setIsSecureMode(!isSecureMode)}

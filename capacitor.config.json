@@ -1,6 +1,6 @@
 {
     "appId": "com.example.app",
-    "appName": "SafeVault Credential Manager",
+    "appName": "Koshak",
     "webDir": "dist",
     "bundledWebRuntime": false
 }

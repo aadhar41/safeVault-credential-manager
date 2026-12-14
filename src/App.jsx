@@ -139,7 +139,7 @@ const App = () => {
   const exportData = async () => {
     try {
       const dataStr = JSON.stringify(credentials, null, 2);
-      const fileName = `safevault-backup-${new Date().toISOString().split('T')[0]}.json`;
+      const fileName = `koshak-backup-${new Date().toISOString().split('T')[0]}.json`;
       
       // Layer 1: Try Web Share API with File (Native mobile feel)
       if (navigator.share) {
@@ -149,7 +149,7 @@ const App = () => {
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
               files: [file],
-              title: 'SafeVault Backup',
+              title: 'Koshak Backup',
             });
             return;
           }
@@ -157,7 +157,7 @@ const App = () => {
           // Layer 2: Try Web Share API with Text fallback
           // This allows users to "Copy" or "Save to Notes/Files" even if file share fails
           await navigator.share({
-            title: 'SafeVault Backup',
+            title: 'Koshak Backup',
             text: dataStr
           });
           return;
@@ -236,7 +236,7 @@ const App = () => {
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center gap-2 text-indigo-600">
             <Shield size={28} />
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">SafeVault</h1>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">Koshak</h1>
           </div>
           <div className="flex items-center gap-2">
             <button 

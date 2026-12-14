@@ -49,7 +49,7 @@ jobs:
             TAG_NAME="v${PKG_VER}-build.${{ github.run_number }}"
             IS_PRERELEASE="true"
           fi
-          APK_FILENAME="SafeVault-${TAG_NAME}.apk"
+          APK_FILENAME="Koshak-${TAG_NAME}.apk"
           echo "tag_name=${TAG_NAME}" >> $GITHUB_OUTPUT
           echo "apk_filename=${APK_FILENAME}" >> $GITHUB_OUTPUT
           echo "is_prerelease=${IS_PRERELEASE}" >> $GITHUB_OUTPUT
@@ -108,7 +108,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag_name }}
-          name: "SafeVault ${{ steps.version.outputs.tag_name }}"
+          name: "Koshak ${{ steps.version.outputs.tag_name }}"
           files: ${{ steps.locate_apk.outputs.apk_path }}
           prerelease: ${{ steps.version.outputs.is_prerelease }}
           generate_release_notes: true
