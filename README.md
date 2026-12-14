@@ -1,10 +1,10 @@
-# SafeVault Credential Manager
+# Koshak Credential Manager
 
 ![Version](https://img.shields.io/badge/version-1.0.0-orange)
 ![Android](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
 ![React](https://img.shields.io/badge/react-18.2.0-61DAFB?logo=react&logoColor=white)
 
-SafeVault is a mobile-first credential manager built with React and packaged for Android using Apache Capacitor. It provides a local interface for creating, searching, viewing, exporting, importing, and managing credential records and file attachments.
+Koshak is a mobile-first credential manager built with React and packaged for Android using Apache Capacitor. It provides a local interface for creating, searching, viewing, exporting, importing, and managing credential records and file attachments.
 
 > [!WARNING]
 > This version does not yet implement production-grade credential encryption. Credential data is currently stored in browser `localStorage` as plain JSON. The README description, UI labels, and README features should not be interpreted as proof that AES-256-GCM, Argon2, MFA, biometrics, or backend encryption are implemented.
@@ -81,7 +81,7 @@ SafeVault is a mobile-first credential manager built with React and packaged for
 - Android safe-area spacing.
 - Fixed credential creation button.
 - Three app views: list, add, and detail.
-- Floating mobile-style interface with SafeVault branding.
+- Floating mobile-style interface with Koshak branding.
 
 ## Android Screenshots
 
@@ -104,7 +104,7 @@ SafeVault is a mobile-first credential manager built with React and packaged for
 | Android UI support | AndroidX |
 | Android automation | GitHub Actions |
 
-SafeVault is a **React web application wrapped in an Android WebView**, not a React Native or Expo application.
+Koshak is a **React web application wrapped in an Android WebView**, not a React Native or Expo application.
 
 ## Android Architecture
 

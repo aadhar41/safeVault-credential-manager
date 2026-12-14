@@ -2,14 +2,14 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import App from '../App';
 
-describe('SafeVault Baseline App', () => {
+describe('Koshak Baseline App', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it('renders the SafeVault header', () => {
+  it('renders the Koshak header', () => {
     render(<App />);
-    expect(screen.getByText(/SafeVault/i)).toBeInTheDocument();
+    expect(screen.getByText(/Koshak/i)).toBeInTheDocument();
   });
 
   it('loads credentials from localStorage and filters them by search query', () => {
