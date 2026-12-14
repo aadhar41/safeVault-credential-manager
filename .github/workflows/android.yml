@@ -2,6 +2,8 @@ name: Build Android APK
 on:
   push:
     branches: [main, master]
+  pull_request:
+    branches: [main, master]
 
 jobs:
   build:
@@ -22,7 +24,10 @@ jobs:
           distribution: "temurin"
 
       - name: Install Dependencies
-        run: npm install --include=dev
+        run: npm ci
+
+      - name: Run Unit & Component Tests
+        run: npm test
 
       - name: Build Web Project
         run: npm run build
@@ -37,7 +42,6 @@ jobs:
             exit 1
           fi
 
-      # FIX: Removes local Windows Java paths that break GitHub builds
       - name: Sanitize Gradle Properties
         run: |
           if [ -f "android/gradle.properties" ]; then
