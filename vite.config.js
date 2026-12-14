@@ -3,6 +3,12 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
     base: './',
-    root: '.',               // default – project root
-    publicDir: 'public',    // optional, if you have static assets
+    root: '.',
+    publicDir: 'public',
+    plugins: [react()],
+    test: {
+        environment: 'jsdom',
+        globals: true,
+        setupFiles: './src/tests/setup.js',
+    },
 });
