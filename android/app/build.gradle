@@ -7,8 +7,10 @@ android {
         applicationId "com.example.app"
         minSdk 24
         targetSdk 36
-        versionCode 1
-        versionName "1.0"
+        versionCode System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 1
+        versionName System.getenv("GITHUB_REF_NAME")?.startsWith("v")
+            ? System.getenv("GITHUB_REF_NAME").substring(1)
+            : "1.0.0-build." + (System.getenv("GITHUB_RUN_NUMBER") ?: "local")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

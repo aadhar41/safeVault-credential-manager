@@ -1,15 +1,23 @@
 name: Build Android APK
+
 on:
   push:
     branches: [main, master]
+    tags:
+      - 'v*'
   pull_request:
     branches: [main, master]
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -22,12 +30,30 @@ jobs:
         with:
           java-version: "21"
           distribution: "temurin"
+          cache: "gradle"
 
       - name: Install Dependencies
         run: npm ci
 
       - name: Run Unit & Component Tests
         run: npm test
+
+      - name: Determine Release Version & APK Name
+        id: version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+            IS_PRERELEASE="false"
+          else
+            PKG_VER=$(node -p "require('./package.json').version")
+            TAG_NAME="v${PKG_VER}-build.${{ github.run_number }}"
+            IS_PRERELEASE="true"
+          fi
+          APK_FILENAME="SafeVault-${TAG_NAME}.apk"
+          echo "tag_name=${TAG_NAME}" >> $GITHUB_OUTPUT
+          echo "apk_filename=${APK_FILENAME}" >> $GITHUB_OUTPUT
+          echo "is_prerelease=${IS_PRERELEASE}" >> $GITHUB_OUTPUT
+          echo "Resolved Tag: ${TAG_NAME} | APK: ${APK_FILENAME}"
 
       - name: Build Web Project
         run: npm run build
@@ -38,7 +64,7 @@ jobs:
       - name: Check Android Folder
         run: |
           if [ ! -d "android" ]; then
-            echo "Error: android folder not found in repository. You must push the 'android' folder to GitHub."
+            echo "Error: android folder not found in repository."
             exit 1
           fi
 
@@ -55,22 +81,34 @@ jobs:
       - name: Build APK
         run: cd android && ./gradlew assembleDebug
 
-      - name: Locate APK File
+      - name: Rename Generated APK
         id: locate_apk
         run: |
-          echo "Searching for APK files..."
-          APK_PATH=$(find . -name "*.apk" | head -n 1)
-          if [ -z "$APK_PATH" ]; then
-            echo "No APK found at all. Listing directory structure for debugging:"
-            ls -R android/app/build/outputs || echo "Outputs folder missing"
+          RAW_APK=$(find android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          if [ -z "$RAW_APK" ]; then
+            echo "No APK found. Listing outputs:"
+            ls -R android/app/build/outputs || true
             exit 1
           fi
-          echo "Found APK at: $APK_PATH"
-          echo "apk_path=$APK_PATH" >> $GITHUB_OUTPUT
+          mkdir -p release-artifacts
+          DEST_APK="release-artifacts/${{ steps.version.outputs.apk_filename }}"
+          cp "$RAW_APK" "$DEST_APK"
+          echo "Renamed $RAW_APK -> $DEST_APK"
+          echo "apk_path=${DEST_APK}" >> $GITHUB_OUTPUT
 
-      - name: Upload APK
+      - name: Upload APK Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SafeVault-Debug-APK
+          name: ${{ steps.version.outputs.apk_filename }}
           path: ${{ steps.locate_apk.outputs.apk_path }}
           if-no-files-found: error
+
+      - name: Create Git Tag & GitHub Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: "SafeVault ${{ steps.version.outputs.tag_name }}"
+          files: ${{ steps.locate_apk.outputs.apk_path }}
+          prerelease: ${{ steps.version.outputs.is_prerelease }}
+          generate_release_notes: true
