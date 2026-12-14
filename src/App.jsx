@@ -19,6 +19,7 @@ import {
   Upload
 } from 'lucide-react';
 import VaultGate from './components/VaultGate';
+import BackupModal from './components/BackupModal';
 import {
   getVaultState,
   initializeNewVault,
@@ -38,6 +39,7 @@ const App = ({ kdfIterations }) => {
   const [view, setView] = useState('home'); // 'home', 'add', 'detail'
   const [selectedItem, setSelectedItem] = useState(null);
   const [showPassword, setShowPassword] = useState({});
+  const [backupModalMode, setBackupModalMode] = useState(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -176,77 +178,15 @@ const App = ({ kdfIterations }) => {
     setShowPassword(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // Import/Export
-  const exportData = async () => {
-    try {
-      const dataStr = JSON.stringify(credentials, null, 2);
-      const fileName = `koshak-backup-${new Date().toISOString().split('T')[0]}.json`;
-
-      if (navigator.share) {
-        try {
-          const file = new File([dataStr], fileName, { type: 'text/plain' });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: 'Koshak Backup',
-            });
-            return;
-          }
-
-          await navigator.share({
-            title: 'Koshak Backup',
-            text: dataStr
-          });
-          return;
-        } catch (shareErr) {
-          if (shareErr.name === 'AbortError') return;
-          console.warn('Share API failed, falling back to download:', shareErr);
-        }
-      }
-
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      link.style.display = 'none';
-      document.body.appendChild(link);
-      link.click();
-
-      setTimeout(() => {
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-      }, 5000);
-    } catch (err) {
-      if (err.name !== 'AbortError') {
-        try {
-          await navigator.clipboard.writeText(JSON.stringify(credentials, null, 2));
-          alert('Export failed for this device, but backup data has been copied to your clipboard!');
-        } catch {
-          alert('Export failed. Please ensure the app has storage permissions.');
-        }
-      }
-    }
-  };
-
-  const importData = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const imported = JSON.parse(event.target.result);
-        if (Array.isArray(imported)) {
-          if (window.confirm('Import data? This will merge with your existing credentials.')) {
-            await persistRecords([...imported, ...credentials]);
-          }
-        }
-      } catch {
-        alert('Invalid backup file');
-      }
-    };
-    reader.readAsText(file);
+  // Encrypted Import/Export Handlers (SV-016)
+  const handleMergedImport = async (importedRecords) => {
+    const normalized = importedRecords.map((item, idx) => ({
+      ...item,
+      id: item.id ?? Date.now() + idx,
+      createdAt: item.createdAt || new Date().toLocaleDateString(),
+      attachments: Array.isArray(item.attachments) ? item.attachments : [],
+    }));
+    await persistRecords([...normalized, ...credentials]);
   };
 
   // Filtered List
@@ -269,16 +209,19 @@ const App = ({ kdfIterations }) => {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={exportData}
+              onClick={() => setBackupModalMode('export')}
               className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors"
-              title="Export Backup"
+              title="Export Encrypted Backup"
             >
               <Download size={20} />
             </button>
-            <label className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" title="Import Backup">
+            <button
+              onClick={() => setBackupModalMode('import')}
+              className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors"
+              title="Import Backup"
+            >
               <Upload size={20} />
-              <input type="file" className="hidden" accept=".json" onChange={importData} />
-            </label>
+            </button>
             <button
               onClick={lockVault}
               title="Lock Vault"
@@ -591,6 +534,15 @@ const App = ({ kdfIterations }) => {
               {view === 'home' && renderHome()}
               {view === 'add' && renderAdd()}
               {view === 'detail' && renderDetail()}
+              {backupModalMode && (
+                <BackupModal
+                  mode={backupModalMode}
+                  records={credentials}
+                  kdfIterations={kdfIterations}
+                  onImportRecords={handleMergedImport}
+                  onClose={() => setBackupModalMode(null)}
+                />
+              )}
             </>
           )}
         </div>
