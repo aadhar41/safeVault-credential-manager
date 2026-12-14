@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Plus,
   Search,
@@ -18,23 +18,26 @@ import {
   Download,
   Upload
 } from 'lucide-react';
+import VaultGate from './components/VaultGate';
+import {
+  getVaultState,
+  initializeNewVault,
+  migrateLegacyVault,
+  unlockStoredVault,
+  saveVaultRecords,
+} from './services/storage/vaultStorage';
 
-const App = () => {
-  // State Management
-  const [credentials, setCredentials] = useState(() => {
-    const saved = localStorage.getItem('safevault_credentials');
-    return saved ? JSON.parse(saved) : [];
-  });
+const App = ({ kdfIterations }) => {
+  // Vault Lock & Key Lifecycle State (DEK exists only in memory while unlocked)
+  const [vaultState, setVaultState] = useState(() => getVaultState());
+  const [dek, setDek] = useState(null);
+  const [credentials, setCredentials] = useState([]);
+
+  // Navigation & UI State
   const [searchQuery, setSearchQuery] = useState('');
   const [view, setView] = useState('home'); // 'home', 'add', 'detail'
   const [selectedItem, setSelectedItem] = useState(null);
   const [showPassword, setShowPassword] = useState({});
-  const [isSecureMode, setIsSecureMode] = useState(true);
-
-  // Persistence
-  useEffect(() => {
-    localStorage.setItem('safevault_credentials', JSON.stringify(credentials));
-  }, [credentials]);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -45,6 +48,45 @@ const App = () => {
     notes: '',
     attachments: []
   });
+
+  // Unlock / Initialize / Migrate Handlers
+  const handleInitializeVault = async (masterPassword) => {
+    const result = await initializeNewVault(masterPassword, [], kdfIterations);
+    setDek(result.dek);
+    setCredentials(result.records);
+    setVaultState({ status: 'unlocked' });
+  };
+
+  const handleMigrateVault = async (masterPassword) => {
+    const result = await migrateLegacyVault(masterPassword, kdfIterations);
+    setDek(result.dek);
+    setCredentials(result.records);
+    setVaultState({ status: 'unlocked' });
+  };
+
+  const handleUnlockVault = async (masterPassword) => {
+    const result = await unlockStoredVault(masterPassword);
+    setDek(result.dek);
+    setCredentials(result.records);
+    setVaultState({ status: 'unlocked' });
+  };
+
+  const lockVault = () => {
+    setDek(null);
+    setCredentials([]);
+    setSelectedItem(null);
+    setShowPassword({});
+    setSearchQuery('');
+    resetForm();
+    setView('home');
+    setVaultState(getVaultState());
+  };
+
+  const persistRecords = async (nextRecords) => {
+    if (!dek) return;
+    setCredentials(nextRecords);
+    await saveVaultRecords(nextRecords, dek);
+  };
 
   // Handle Form Input
   const handleInputChange = (e) => {
@@ -63,7 +105,7 @@ const App = () => {
           size: (file.size / 1024).toFixed(1) + ' KB',
           type: file.type,
           id: Math.random().toString(36).substr(2, 9),
-          url: event.target.result // Base64 string
+          url: event.target.result
         };
         setFormData(prev => ({
           ...prev,
@@ -82,8 +124,7 @@ const App = () => {
       link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
-      
-      // Increased delay for mobile browsers to ensure download starts
+
       setTimeout(() => {
         document.body.removeChild(link);
       }, 5000);
@@ -100,7 +141,7 @@ const App = () => {
   };
 
   // CRUD Operations
-  const saveCredential = () => {
+  const saveCredential = async () => {
     if (!formData.title) return;
 
     const newEntry = {
@@ -109,13 +150,13 @@ const App = () => {
       createdAt: new Date().toLocaleDateString()
     };
 
-    setCredentials([newEntry, ...credentials]);
+    await persistRecords([newEntry, ...credentials]);
     resetForm();
     setView('home');
   };
 
-  const deleteCredential = (id) => {
-    setCredentials(credentials.filter(c => c.id !== id));
+  const deleteCredential = async (id) => {
+    await persistRecords(credentials.filter(c => c.id !== id));
     if (selectedItem?.id === id) setView('home');
   };
 
@@ -140,11 +181,9 @@ const App = () => {
     try {
       const dataStr = JSON.stringify(credentials, null, 2);
       const fileName = `koshak-backup-${new Date().toISOString().split('T')[0]}.json`;
-      
-      // Layer 1: Try Web Share API with File (Native mobile feel)
+
       if (navigator.share) {
         try {
-          // Some WebViews prefer text/plain for sharing
           const file = new File([dataStr], fileName, { type: 'text/plain' });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
@@ -153,48 +192,38 @@ const App = () => {
             });
             return;
           }
-          
-          // Layer 2: Try Web Share API with Text fallback
-          // This allows users to "Copy" or "Save to Notes/Files" even if file share fails
+
           await navigator.share({
             title: 'Koshak Backup',
             text: dataStr
           });
           return;
         } catch (shareErr) {
-          // If user cancelled, don't show error
           if (shareErr.name === 'AbortError') return;
           console.warn('Share API failed, falling back to download:', shareErr);
         }
       }
 
-      // Layer 3: Fallback to traditional download (Best for desktop)
       const blob = new Blob([dataStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      
+
       const link = document.createElement('a');
       link.href = url;
       link.download = fileName;
       link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
-      
+
       setTimeout(() => {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
       }, 5000);
-
-      // Layer 4: Final fallback for restricted WebViews (APK without Share/Download support)
-      // We show a simple alert or ideally copy to clipboard.
-      // Let's add a small toast/feedback later if this becomes a common case.
-      
     } catch (err) {
       if (err.name !== 'AbortError') {
-        // Ultimate fallback: Copy to clipboard and notify user
         try {
           await navigator.clipboard.writeText(JSON.stringify(credentials, null, 2));
           alert('Export failed for this device, but backup data has been copied to your clipboard!');
-        } catch (clipErr) {
+        } catch {
           alert('Export failed. Please ensure the app has storage permissions.');
         }
       }
@@ -205,15 +234,15 @@ const App = () => {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const imported = JSON.parse(event.target.result);
         if (Array.isArray(imported)) {
           if (window.confirm('Import data? This will merge with your existing credentials.')) {
-            setCredentials(prev => [...imported, ...prev]);
+            await persistRecords([...imported, ...credentials]);
           }
         }
-      } catch (err) {
+      } catch {
         alert('Invalid backup file');
       }
     };
@@ -239,10 +268,10 @@ const App = () => {
             <h1 className="text-xl font-bold tracking-tight text-slate-900">Koshak</h1>
           </div>
           <div className="flex items-center gap-2">
-            <button 
+            <button
               onClick={exportData}
               className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors"
-                title="Export Backup"
+              title="Export Backup"
             >
               <Download size={20} />
             </button>
@@ -251,11 +280,12 @@ const App = () => {
               <input type="file" className="hidden" accept=".json" onChange={importData} />
             </label>
             <button
-              onClick={() => setIsSecureMode(!isSecureMode)}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${isSecureMode ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
-                }`}
+              onClick={lockVault}
+              title="Lock Vault"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors flex items-center gap-1.5"
             >
-              {isSecureMode ? '● Encrypted' : '○ Unlocked'}
+              <Lock size={12} />
+              <span>Lock</span>
             </button>
           </div>
         </div>
@@ -292,7 +322,7 @@ const App = () => {
                 <h3 className="font-semibold text-slate-900 truncate">{item.title}</h3>
                 <p className="text-xs text-slate-500 truncate">{item.username || item.email}</p>
               </div>
-              {item.attachments.length > 0 && (
+              {item.attachments?.length > 0 && (
                 <Paperclip size={14} className="text-slate-400" />
               )}
             </div>
@@ -370,6 +400,7 @@ const App = () => {
                 className="w-full pl-10 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
               />
               <button
+                type="button"
                 onClick={() => togglePasswordVisibility('new')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
               >
@@ -447,7 +478,6 @@ const App = () => {
 
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-6">
-          {/* Identity Section */}
           <div className="space-y-4">
             {selectedItem.username && (
               <div className="flex items-center gap-4">
@@ -505,7 +535,7 @@ const App = () => {
           </div>
         )}
 
-        {selectedItem.attachments.length > 0 && (
+        {selectedItem.attachments?.length > 0 && (
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
             <div className="flex items-center gap-2 mb-4">
               <Paperclip size={16} className="text-slate-400" />
@@ -523,7 +553,7 @@ const App = () => {
                       <p className="text-[10px] text-slate-400 font-medium">{file.size}</p>
                     </div>
                   </div>
-                  <button 
+                  <button
                     onClick={() => downloadFile(file)}
                     className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg"
                   >
@@ -544,14 +574,25 @@ const App = () => {
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-slate-900 p-0 sm:p-4">
-      <div className="w-full max-w-md h-[100vh] sm:h-[800px] bg-white sm:rounded-[3rem] sm:border-[8px] border-slate-800 shadow-2xl relative">
+      <div className="w-full max-w-md h-[100vh] sm:h-[800px] bg-white sm:rounded-[3rem] sm:border-[8px] border-slate-800 shadow-2xl relative overflow-hidden">
         {/* Notch for mobile look */}
         <div className="hidden sm:block absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-slate-800 rounded-b-2xl z-20"></div>
 
         <div className="h-full">
-          {view === 'home' && renderHome()}
-          {view === 'add' && renderAdd()}
-          {view === 'detail' && renderDetail()}
+          {!dek ? (
+            <VaultGate
+              vaultState={vaultState}
+              onInitialize={handleInitializeVault}
+              onMigrate={handleMigrateVault}
+              onUnlock={handleUnlockVault}
+            />
+          ) : (
+            <>
+              {view === 'home' && renderHome()}
+              {view === 'add' && renderAdd()}
+              {view === 'detail' && renderDetail()}
+            </>
+          )}
         </div>
       </div>
     </div>

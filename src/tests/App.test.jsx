@@ -1,18 +1,33 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import App from '../App';
+import { LEGACY_PLAINTEXT_KEY, VAULT_V2_KEY } from '../services/storage/vaultStorage';
 
-describe('Koshak Baseline App', () => {
+describe('Koshak Encrypted Vault Lifecycle', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it('renders the Koshak header', () => {
-    render(<App />);
-    expect(screen.getByText(/Koshak/i)).toBeInTheDocument();
+  it('prompts to create a Master Password on first launch and initializes encrypted vault', async () => {
+    render(<App kdfIterations={1000} />);
+
+    expect(screen.getByText(/Create Your Master Password/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^Master Password$/i), {
+      target: { value: 'MasterPass#2026' },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm Master Password/i), {
+      target: { value: 'MasterPass#2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Create Encrypted Vault/i }));
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/Search credentials/i)).toBeInTheDocument();
+    });
+    expect(localStorage.getItem(VAULT_V2_KEY)).not.toBeNull();
   });
 
-  it('loads credentials from localStorage and filters them by search query', () => {
+  it('migrates legacy safevault_credentials, filters via search, and locks/unlocks cleanly', async () => {
     const sampleRecords = [
       {
         id: 'test-1',
@@ -34,16 +49,56 @@ describe('Koshak Baseline App', () => {
       },
     ];
 
-    localStorage.setItem('safevault_credentials', JSON.stringify(sampleRecords));
-    render(<App />);
+    localStorage.setItem(LEGACY_PLAINTEXT_KEY, JSON.stringify(sampleRecords));
+    render(<App kdfIterations={1000} />);
 
-    expect(screen.getByText('GitHub Account')).toBeInTheDocument();
-    expect(screen.getByText('Cloud Console')).toBeInTheDocument();
+    expect(screen.getByText(/Legacy Plaintext Data Detected/i)).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText(/search/i);
+    fireEvent.change(screen.getByLabelText(/^Master Password$/i), {
+      target: { value: 'MigrationPass#2026' },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm Master Password/i), {
+      target: { value: 'MigrationPass#2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Encrypt & Migrate Vault/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('GitHub Account')).toBeInTheDocument();
+    });
+
+    // Legacy plaintext must be removed and v2 vault must not contain raw passwords
+    expect(localStorage.getItem(LEGACY_PLAINTEXT_KEY)).toBeNull();
+    expect(localStorage.getItem(VAULT_V2_KEY)).not.toContain('SampleTestPassword123!');
+
+    // Search filter works on decrypted state
+    const searchInput = screen.getByPlaceholderText(/Search credentials/i);
     fireEvent.change(searchInput, { target: { value: 'GitHub' } });
-
     expect(screen.getByText('GitHub Account')).toBeInTheDocument();
     expect(screen.queryByText('Cloud Console')).not.toBeInTheDocument();
+
+    // Lock vault clears decrypted records from DOM
+    fireEvent.click(screen.getByRole('button', { name: /Lock/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Vault Locked/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('GitHub Account')).not.toBeInTheDocument();
+
+    // Wrong password fails cleanly
+    fireEvent.change(screen.getByLabelText(/^Master Password$/i), {
+      target: { value: 'WrongPassword#999' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Unlock Vault/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Incorrect Master Password/i);
+    });
+
+    // Correct password unlocks again
+    fireEvent.change(screen.getByLabelText(/^Master Password$/i), {
+      target: { value: 'MigrationPass#2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Unlock Vault/i }));
+    await waitFor(() => {
+      expect(screen.getByText('GitHub Account')).toBeInTheDocument();
+    });
   });
 });
