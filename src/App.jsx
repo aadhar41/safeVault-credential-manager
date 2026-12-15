@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
+import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
 import { useAutoLock, DEFAULT_AUTO_LOCK_MS } from './hooks/useAutoLock';
 import { copySensitiveText } from './utils/clipboard';
 import {
