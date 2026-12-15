@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
+import { useAutoLock, DEFAULT_AUTO_LOCK_MS } from './hooks/useAutoLock';
+import { copySensitiveText } from './utils/clipboard';
 import {
   getVaultState,
   initializeNewVault,
@@ -28,7 +30,7 @@ import {
   saveVaultRecords,
 } from './services/storage/vaultStorage';
 
-const App = ({ kdfIterations }) => {
+const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   // Vault Lock & Key Lifecycle State (DEK exists only in memory while unlocked)
   const [vaultState, setVaultState] = useState(() => getVaultState());
   const [dek, setDek] = useState(null);
@@ -40,6 +42,7 @@ const App = ({ kdfIterations }) => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [showPassword, setShowPassword] = useState({});
   const [backupModalMode, setBackupModalMode] = useState(null);
+  const [copiedField, setCopiedField] = useState(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -74,6 +77,7 @@ const App = ({ kdfIterations }) => {
   };
 
   const lockVault = () => {
+    setCopiedField(null);
     setDek(null);
     setCredentials([]);
     setSelectedItem(null);
@@ -82,6 +86,24 @@ const App = ({ kdfIterations }) => {
     resetForm();
     setView('home');
     setVaultState(getVaultState());
+  };
+
+  useAutoLock({
+    isUnlocked: Boolean(dek),
+    timeoutMs: autoLockMs,
+    onLock: lockVault,
+  });
+
+  const handleCopyField = async (fieldKey, textValue, autoClearMs = 0) => {
+    try {
+      await copySensitiveText(textValue, autoClearMs);
+      setCopiedField(fieldKey);
+      setTimeout(() => {
+        setCopiedField((prev) => (prev === fieldKey ? null : prev));
+      }, 2000);
+    } catch {
+      // Clipboard unavailable
+    }
   };
 
   const persistRecords = async (nextRecords) => {
@@ -429,7 +451,17 @@ const App = ({ kdfIterations }) => {
                 </div>
                 <div className="flex-1">
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Username</p>
-                  <p className="text-slate-900 font-medium">{selectedItem.username}</p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-slate-900 font-medium">{selectedItem.username}</p>
+                    <button
+                      type="button"
+                      aria-label="Copy username"
+                      onClick={() => handleCopyField('username', selectedItem.username, 0)}
+                      className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg"
+                    >
+                      {copiedField === 'username' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -441,7 +473,17 @@ const App = ({ kdfIterations }) => {
                 </div>
                 <div className="flex-1">
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Email</p>
-                  <p className="text-slate-900 font-medium">{selectedItem.email}</p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-slate-900 font-medium">{selectedItem.email}</p>
+                    <button
+                      type="button"
+                      aria-label="Copy email"
+                      onClick={() => handleCopyField('email', selectedItem.email, 0)}
+                      className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg"
+                    >
+                      {copiedField === 'email' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
