@@ -32,10 +32,10 @@ describe('Koshak Attachment Upload & Credential Viewing', () => {
       expect(screen.getByText(/New Credential/i)).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Gmail, Netflix/i), {
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Google Account, Netflix/i), {
       target: { value: 'Bank Recovery Keys' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/johndoe/i), {
+    fireEvent.change(document.querySelector('input[name="username"]'), {
       target: { value: 'aadhar.gaur' },
     });
 
