@@ -325,6 +325,14 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               {item.attachments?.length > 0 && (
                 <Paperclip size={14} className="text-slate-400" />
               )}
+              <button
+                type="button"
+                aria-label={item.isFavorite ? `Unfavorite ${item.title}` : `Favorite ${item.title}`}
+                onClick={(e) => toggleFavorite(item.id, e)}
+                className={`p-1.5 rounded-full transition-colors ${item.isFavorite ? 'text-amber-500 bg-amber-50' : 'text-slate-300 hover:text-amber-400'}`}
+              >
+                <Star size={16} className={item.isFavorite ? 'fill-amber-400' : ''} />
+              </button>
             </div>
           ))
         )}
@@ -342,10 +350,10 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const renderAdd = () => (
     <div className="flex flex-col h-full bg-white relative">
       <header className="p-4 pt-[calc(1rem+env(safe-area-inset-top))] border-b flex items-center gap-4 sticky top-0 bg-white z-20">
-        <button onClick={() => setView('home')} className="p-2 hover:bg-slate-100 rounded-full">
+        <button onClick={() => { resetForm(); setView(selectedItem && editingId ? 'detail' : 'home'); }} className="p-2 hover:bg-slate-100 rounded-full">
           <ChevronLeft />
         </button>
-        <h2 className="text-lg font-bold">New Credential</h2>
+        <h2 className="text-lg font-bold">{editingId !== null ? 'Edit Credential' : 'New Credential'}</h2>
       </header>
 
       <main className="flex-1 overflow-y-auto px-6 pt-6 pb-32">
@@ -462,7 +470,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
         >
           <Save size={20} />
-          Save Credential
+          {editingId !== null ? 'Update Credential' : 'Save Credential'}
         </button>
       </div>
     </div>
@@ -477,12 +485,32 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           </button>
           <h2 className="text-lg font-bold truncate max-w-[200px]">{selectedItem.title}</h2>
         </div>
-        <button
-          onClick={() => deleteCredential(selectedItem.id)}
-          className="p-2 text-red-500 hover:bg-red-50 rounded-full"
-        >
-          <Trash2 size={20} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label={selectedItem.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            onClick={() => toggleFavorite(selectedItem.id)}
+            className={`p-2 rounded-full transition-colors ${selectedItem.isFavorite ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:bg-slate-100'}`}
+          >
+            <Star size={20} className={selectedItem.isFavorite ? 'fill-amber-400' : ''} />
+          </button>
+          <button
+            type="button"
+            aria-label="Edit credential"
+            onClick={() => startEditCredential(selectedItem)}
+            className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-full"
+          >
+            <Pencil size={20} />
+          </button>
+          <button
+            type="button"
+            aria-label="Delete credential"
+            onClick={() => deleteCredential(selectedItem.id)}
+            className="p-2 text-red-500 hover:bg-red-50 rounded-full"
+          >
+            <Trash2 size={20} />
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -542,12 +570,23 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                   <p className="text-slate-900 font-mono font-bold tracking-widest">
                     {showPassword[selectedItem.id] ? selectedItem.password : '••••••••••••'}
                   </p>
-                  <button
-                    onClick={() => togglePasswordVisibility(selectedItem.id)}
-                    className="text-indigo-600 text-xs font-bold"
-                  >
-                    {showPassword[selectedItem.id] ? 'HIDE' : 'SHOW'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => togglePasswordVisibility(selectedItem.id)}
+                      className="text-indigo-600 text-xs font-bold"
+                    >
+                      {showPassword[selectedItem.id] ? 'HIDE' : 'SHOW'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Copy password"
+                      onClick={() => handleCopyField('password', selectedItem.password, 0)}
+                      className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg"
+                    >
+                      {copiedField === 'password' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -596,6 +635,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
 
         <p className="text-center text-[10px] text-slate-400 font-medium">
           Added on {selectedItem.createdAt}
+          {selectedItem.updatedAt && selectedItem.updatedAt !== selectedItem.createdAt ? ` • Updated on ${selectedItem.updatedAt}` : ''}
         </p>
       </main>
     </div>
