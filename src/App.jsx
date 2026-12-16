@@ -44,6 +44,8 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const [showPassword, setShowPassword] = useState({});
   const [backupModalMode, setBackupModalMode] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
+  const [isPickingFile, setIsPickingFile] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   // Form State
   const [formData, setFormData] = useState({
@@ -406,7 +408,16 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               <label className="px-4 py-4 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center gap-3 text-slate-400 hover:border-indigo-300 hover:text-indigo-500 cursor-pointer transition-colors bg-slate-50 mt-2">
                 <Plus size={20} />
                 <span className="text-sm font-semibold">Upload File</span>
-                <input type="file" multiple className="hidden" onChange={handleFileUpload} />
+                <input
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onClick={() => setIsPickingFile(true)}
+                  onChange={(e) => {
+                    handleFileUpload(e);
+                    e.target.value = '';
+                  }}
+                />
               </label>
             </div>
           </div>
