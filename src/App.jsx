@@ -104,9 +104,10 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   };
 
   const persistRecords = async (nextRecords) => {
-    if (!dek) return;
-    setCredentials(nextRecords);
+    if (!dek) return false;
     await saveVaultRecords(nextRecords, dek);
+    setCredentials(nextRecords);
+    return true;
   };
 
   // Handle Form Input
@@ -162,16 +163,79 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   };
 
   // CRUD Operations
+  const startEditCredential = (item) => {
+    setSaveError('');
+    setEditingId(item.id);
+    setFormData({
+      title: item.title || '',
+      username: item.username || '',
+      email: item.email || '',
+      password: item.password || '',
+      notes: item.notes || '',
+      attachments: Array.isArray(item.attachments) ? item.attachments : [],
+      isFavorite: Boolean(item.isFavorite),
+    });
+    setView('add');
+  };
+
+  const toggleFavorite = async (id, e) => {
+    if (e) e.stopPropagation();
+    const now = Date.now();
+    const nextRecords = credentials.map((c) =>
+      c.id === id
+        ? { ...c, isFavorite: !c.isFavorite, updatedAt: new Date(now).toLocaleDateString(), updatedAtTs: now }
+        : c
+    );
+    const saved = await persistRecords(nextRecords);
+    if (saved && selectedItem?.id === id) {
+      setSelectedItem(nextRecords.find((c) => c.id === id) || null);
+    }
+  };
+
   const saveCredential = async () => {
-    if (!formData.title) return;
+    if (!formData.title?.trim()) {
+      setSaveError('Please enter a title before saving.');
+      return;
+    }
+
+    const now = Date.now();
+    const formattedDate = new Date(now).toLocaleDateString();
+
+    if (editingId !== null) {
+      const nextRecords = credentials.map((item) =>
+        item.id === editingId
+          ? {
+              ...item,
+              ...formData,
+              title: formData.title.trim(),
+              updatedAt: formattedDate,
+              updatedAtTs: now,
+            }
+          : item
+      );
+      const saved = await persistRecords(nextRecords);
+      if (!saved) return;
+      const updated = nextRecords.find((item) => item.id === editingId) || null;
+      setSelectedItem(updated);
+      resetForm();
+      setView(updated ? 'detail' : 'home');
+      return;
+    }
 
     const newEntry = {
       ...formData,
-      id: Date.now(),
-      createdAt: new Date().toLocaleDateString()
+      title: formData.title.trim(),
+      isFavorite: Boolean(formData.isFavorite),
+      id: now,
+      createdAt: formattedDate,
+      createdAtTs: now,
+      updatedAt: formattedDate,
+      updatedAtTs: now,
     };
 
-    await persistRecords([newEntry, ...credentials]);
+    const saved = await persistRecords([newEntry, ...credentials]);
+    if (!saved) return;
+    setSearchQuery('');
     resetForm();
     setView('home');
   };
@@ -182,6 +246,8 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   };
 
   const resetForm = () => {
+    setEditingId(null);
+    setSaveError('');
     setFormData({
       title: '',
       username: '',
