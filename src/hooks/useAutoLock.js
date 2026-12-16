@@ -10,10 +10,13 @@ export function useAutoLock({
   timeoutMs = DEFAULT_AUTO_LOCK_MS,
   onLock,
   lockOnBackground = true,
+  suspendBackgroundLock = false,
 }) {
   const timerRef = useRef(null);
   const onLockRef = useRef(onLock);
+  const suspendRef = useRef(suspendBackgroundLock);
   onLockRef.current = onLock;
+  suspendRef.current = suspendBackgroundLock;
 
   useEffect(() => {
     if (!isUnlocked) {
@@ -35,18 +38,17 @@ export function useAutoLock({
     resetTimer();
 
     const handleVisibilityChange = () => {
-      if (lockOnBackground && document.hidden) {
+      if (lockOnBackground && !suspendRef.current && document.hidden) {
         onLockRef.current?.();
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // Optional Capacitor App background listener when running inside Android WebView
     let capListener = null;
     const capApp = globalThis.Capacitor?.Plugins?.App;
     if (lockOnBackground && capApp?.addListener) {
       capListener = capApp.addListener('appStateChange', ({ isActive }) => {
-        if (!isActive) {
+        if (!isActive && !suspendRef.current) {
           onLockRef.current?.();
         }
       });
