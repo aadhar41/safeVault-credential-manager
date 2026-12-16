@@ -1,23 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Plus,
-  Search,
-  Shield,
-  Key,
-  Mail,
-  User,
-  FileText,
-  Paperclip,
-  Eye,
-  EyeOff,
-  Trash2,
-  ChevronLeft,
-  Save,
-  X,
-  Lock,
-  Download,
-  Upload
-} from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -95,7 +77,17 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     isUnlocked: Boolean(dek),
     timeoutMs: autoLockMs,
     onLock: lockVault,
+    suspendBackgroundLock: isPickingFile,
   });
+
+  React.useEffect(() => {
+    if (!isPickingFile) return undefined;
+    const resumeLock = () => {
+      setTimeout(() => setIsPickingFile(false), 800);
+    };
+    window.addEventListener('focus', resumeLock);
+    return () => window.removeEventListener('focus', resumeLock);
+  }, [isPickingFile]);
 
   const handleCopyField = async (fieldKey, textValue, autoClearMs = 0) => {
     try {
@@ -405,7 +397,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                   </button>
                 </div>
               ))}
-              <label className="px-4 py-4 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center gap-3 text-slate-400 hover:border-indigo-300 hover:text-indigo-500 cursor-pointer transition-colors bg-slate-50 mt-2">
+              <label onPointerDown={() => setIsPickingFile(true)} onClick={() => setIsPickingFile(true)} className="px-4 py-4 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center gap-3 text-slate-400 hover:border-indigo-300 hover:text-indigo-500 cursor-pointer transition-colors bg-slate-50 mt-2">
                 <Plus size={20} />
                 <span className="text-sm font-semibold">Upload File</span>
                 <input
