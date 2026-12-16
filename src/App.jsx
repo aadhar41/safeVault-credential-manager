@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check } from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -23,6 +23,8 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [view, setView] = useState('home'); // 'home', 'add', 'detail'
   const [selectedItem, setSelectedItem] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [sortBy, setSortBy] = useState('favorites');
   const [showPassword, setShowPassword] = useState({});
   const [backupModalMode, setBackupModalMode] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
@@ -208,12 +210,32 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
 
   // Filtered List
   const filteredCredentials = useMemo(() => {
-    return credentials.filter(c =>
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.email.toLowerCase().includes(searchQuery.toLowerCase())
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = credentials.filter(
+      (item) =>
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.username || '').toLowerCase().includes(q) ||
+        (item.email || '').toLowerCase().includes(q)
     );
-  }, [credentials, searchQuery]);
+
+    const getCreatedTs = (item) => item.createdAtTs ?? (typeof item.id === 'number' ? item.id : 0);
+    const getUpdatedTs = (item) => item.updatedAtTs ?? getCreatedTs(item);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'favorites') {
+        const favDiff = Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite));
+        if (favDiff !== 0) return favDiff;
+        return getUpdatedTs(b) - getUpdatedTs(a);
+      }
+      if (sortBy === 'title') {
+        return (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
+      }
+      if (sortBy === 'updated') {
+        return getUpdatedTs(b) - getUpdatedTs(a);
+      }
+      return getCreatedTs(b) - getCreatedTs(a);
+    });
+  }, [credentials, searchQuery, sortBy]);
 
   // Views
   const renderHome = () => (
@@ -263,6 +285,24 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       </header>
 
       <main className="flex-1 overflow-y-auto p-4 space-y-3">
+        {credentials.length > 0 && (
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              {filteredCredentials.length} {filteredCredentials.length === 1 ? 'Item' : 'Items'}
+            </span>
+            <select
+              aria-label="Sort credentials"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="favorites">Favorites First</option>
+              <option value="title">Title (A–Z)</option>
+              <option value="updated">Recently Updated</option>
+              <option value="created">Newest Created</option>
+            </select>
+          </div>
+        )}
         {filteredCredentials.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-slate-400">
             <Lock size={48} className="mb-3 opacity-20" />
