@@ -57,6 +57,11 @@ describe('Koshak Archive & Recoverable Trash (SV-012)', () => {
     fireEvent.click(screen.getByText('Old Router Admin'));
     fireEvent.click(screen.getByRole('button', { name: /Unarchive credential/i }));
 
+    // Wait for async unarchive to navigate back to Home before switching tabs
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Vault/i })).toBeInTheDocument();
+    });
+
     // Switch back to Vault tab and Move to Trash
     fireEvent.click(screen.getByRole('button', { name: /Vault/i }));
     await waitFor(() => {
@@ -69,13 +74,18 @@ describe('Koshak Archive & Recoverable Trash (SV-012)', () => {
       expect(screen.getByText(/No credentials found/i)).toBeInTheDocument();
     });
 
-    // Switch to Trash tab, restore once, then trash and permanently purge
+    // Switch to Trash tab and restore it
     fireEvent.click(screen.getByRole('button', { name: /Trash/i }));
     await waitFor(() => {
       expect(screen.getByText('Old Router Admin')).toBeInTheDocument();
     });
     fireEvent.click(screen.getByText('Old Router Admin'));
     fireEvent.click(screen.getByRole('button', { name: /Restore credential/i }));
+
+    // Wait for async restore to navigate back to Home before switching tabs
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Vault/i })).toBeInTheDocument();
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /Vault/i }));
     await waitFor(() => {
