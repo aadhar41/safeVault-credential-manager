@@ -13,6 +13,40 @@ import {
   saveVaultRecords,
 } from './services/storage/vaultStorage';
 
+const DEFAULT_CATEGORIES = [
+  // Original Categories
+  'Personal',
+  'Banking',
+  'Work',
+  'Social',
+  'Government',
+  'Shopping',
+
+  // Expanded Life & Service Categories
+  'Entertainment',
+  'Utilities',
+  'Health',
+  'Travel',
+  'Education',
+  'Finance & Investments',
+  'Crypto & Web3',
+  'Gaming',
+  'Real Estate & Home',
+  'Insurance',
+  'Automotive',
+  'Subscriptions',
+
+  // Technical & Data-Specific Categories
+  'Payment Cards',
+  'Identity & IDs',
+  'Wi-Fi & Network',
+  'Software Licenses',
+  'Developer & API Keys',
+  'Passkeys & 2FA',
+  'Secure Notes',
+  'Other'
+];
+
 const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   // Vault Lock & Key Lifecycle State (DEK exists only in memory while unlocked)
   const [vaultState, setVaultState] = useState(() => getVaultState());
@@ -374,7 +408,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           />
         </div>
         <div className="flex gap-2 overflow-x-auto pt-3 pb-1 no-scrollbar">
-          {DEFAULT_CATEGORIES.map((cat) => (
+          {['All', ...DEFAULT_CATEGORIES].map((cat) => (
             <button
               key={cat}
               type="button"
