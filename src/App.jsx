@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star } from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -13,6 +13,40 @@ import {
   saveVaultRecords,
 } from './services/storage/vaultStorage';
 
+const DEFAULT_CATEGORIES = [
+  // Original Categories
+  'Personal',
+  'Banking',
+  'Work',
+  'Social',
+  'Government',
+  'Shopping',
+
+  // Expanded Life & Service Categories
+  'Entertainment',
+  'Utilities',
+  'Health',
+  'Travel',
+  'Education',
+  'Finance & Investments',
+  'Crypto & Web3',
+  'Gaming',
+  'Real Estate & Home',
+  'Insurance',
+  'Automotive',
+  'Subscriptions',
+
+  // Technical & Data-Specific Categories
+  'Payment Cards',
+  'Identity & IDs',
+  'Wi-Fi & Network',
+  'Software Licenses',
+  'Developer & API Keys',
+  'Passkeys & 2FA',
+  'Secure Notes',
+  'Other'
+];
+
 const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   // Vault Lock & Key Lifecycle State (DEK exists only in memory while unlocked)
   const [vaultState, setVaultState] = useState(() => getVaultState());
@@ -25,6 +59,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [sortBy, setSortBy] = useState('favorites');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [showPassword, setShowPassword] = useState({});
   const [backupModalMode, setBackupModalMode] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
@@ -174,6 +209,8 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       notes: item.notes || '',
       attachments: Array.isArray(item.attachments) ? item.attachments : [],
       isFavorite: Boolean(item.isFavorite),
+      category: item.category || 'Personal',
+      tags: Array.isArray(item.tags) ? item.tags.join(', ') : (item.tags || ''),
     });
     setView('add');
   };
@@ -200,6 +237,13 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
 
     const now = Date.now();
     const formattedDate = new Date(now).toLocaleDateString();
+    const normalizedTags = Array.isArray(formData.tags)
+      ? formData.tags
+      : String(formData.tags || '')
+          .split(',')
+          .map((t) => t.trim().replace(/^#/, ''))
+          .filter(Boolean);
+    const entryCategory = formData.category || 'Personal';
 
     if (editingId !== null) {
       const nextRecords = credentials.map((item) =>
@@ -208,6 +252,8 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               ...item,
               ...formData,
               title: formData.title.trim(),
+              category: entryCategory,
+              tags: normalizedTags,
               updatedAt: formattedDate,
               updatedAtTs: now,
             }
@@ -225,6 +271,8 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     const newEntry = {
       ...formData,
       title: formData.title.trim(),
+      category: entryCategory,
+      tags: normalizedTags,
       isFavorite: Boolean(formData.isFavorite),
       id: now,
       createdAt: formattedDate,
@@ -254,7 +302,10 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       email: '',
       password: '',
       notes: '',
-      attachments: []
+      attachments: [],
+      category: 'Personal',
+      tags: '',
+      isFavorite: false,
     });
   };
 
@@ -277,12 +328,20 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   // Filtered List
   const filteredCredentials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const filtered = credentials.filter(
-      (item) =>
+    const filtered = credentials.filter((item) => {
+      const matchesCategory =
+        selectedCategory === 'All' || (item.category || 'Personal') === selectedCategory;
+      if (!matchesCategory) return false;
+      if (!q) return true;
+      const tagText = Array.isArray(item.tags) ? item.tags.join(' ') : String(item.tags || '');
+      return (
         (item.title || '').toLowerCase().includes(q) ||
         (item.username || '').toLowerCase().includes(q) ||
-        (item.email || '').toLowerCase().includes(q)
-    );
+        (item.email || '').toLowerCase().includes(q) ||
+        (item.category || '').toLowerCase().includes(q) ||
+        tagText.toLowerCase().includes(q)
+      );
+    });
 
     const getCreatedTs = (item) => item.createdAtTs ?? (typeof item.id === 'number' ? item.id : 0);
     const getUpdatedTs = (item) => item.updatedAtTs ?? getCreatedTs(item);
@@ -301,7 +360,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       }
       return getCreatedTs(b) - getCreatedTs(a);
     });
-  }, [credentials, searchQuery, sortBy]);
+  }, [credentials, searchQuery, sortBy, selectedCategory]);
 
   // Views
   const renderHome = () => (
@@ -342,11 +401,27 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
           <input
             type="text"
-            placeholder="Search credentials..."
+            placeholder="Search credentials, tags..."
             className="w-full pl-10 pr-4 py-2 bg-slate-100 border-none rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all outline-none text-sm"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
+        </div>
+        <div className="flex gap-2 overflow-x-auto pt-3 pb-1 no-scrollbar">
+          {['All', ...DEFAULT_CATEGORIES].map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                selectedCategory === cat
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
       </header>
 
@@ -387,6 +462,16 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-slate-900 truncate">{item.title}</h3>
                 <p className="text-xs text-slate-500 truncate">{item.username || item.email}</p>
+                <div className="flex flex-wrap items-center gap-1 mt-1">
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                    {item.category || 'Personal'}
+                  </span>
+                  {Array.isArray(item.tags) && item.tags.slice(0, 2).map((tag) => (
+                    <span key={tag} className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
               </div>
               {item.attachments?.length > 0 && (
                 <Paperclip size={14} className="text-slate-400" />
@@ -433,6 +518,32 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
               placeholder="e.g. Google Account, Netflix"
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Category</label>
+              <select
+                name="category"
+                value={formData.category || 'Personal'}
+                onChange={handleInputChange}
+                className="w-full px-3 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
+              >
+                {DEFAULT_CATEGORIES.filter((c) => c !== 'All').map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tags</label>
+              <input
+                name="tags"
+                value={Array.isArray(formData.tags) ? formData.tags.join(', ') : (formData.tags || '')}
+                onChange={handleInputChange}
+                placeholder="e.g. upi, 2fa"
+                className="w-full px-3 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -658,6 +769,20 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
             </div>
           </div>
         </div>
+
+        {(selectedItem.category || (Array.isArray(selectedItem.tags) && selectedItem.tags.length > 0)) && (
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+              {selectedItem.category || 'Personal'}
+            </span>
+            {Array.isArray(selectedItem.tags) && selectedItem.tags.map((tag) => (
+              <span key={tag} className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600">
+                <Tag size={11} />
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
 
         {selectedItem.notes && (
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
