@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw } from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -61,6 +61,10 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const [sortBy, setSortBy] = useState('favorites');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [vaultSection, setVaultSection] = useState('active');
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterFavorites, setFilterFavorites] = useState(false);
+  const [filterHasAttachments, setFilterHasAttachments] = useState(false);
+  const [filterWeakPassword, setFilterWeakPassword] = useState(false);
   const [showPassword, setShowPassword] = useState({});
   const [backupModalMode, setBackupModalMode] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
@@ -410,6 +414,17 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       const matchesCategory =
         selectedCategory === 'All' || (item.category || 'Personal') === selectedCategory;
       if (!matchesCategory) return false;
+      if (filterFavorites && !item.isFavorite) return false;
+      if (filterHasAttachments && !(Array.isArray(item.attachments) && item.attachments.length > 0)) return false;
+      if (filterWeakPassword) {
+        const pwd = item.password || '';
+        const isWeak =
+          pwd.length < 12 ||
+          !/[A-Z]/.test(pwd) ||
+          !/[a-z]/.test(pwd) ||
+          !/[0-9]/.test(pwd);
+        if (!isWeak) return false;
+      }
       if (!q) return true;
       const tagText = Array.isArray(item.tags) ? item.tags.join(' ') : String(item.tags || '');
       return (
@@ -438,7 +453,21 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       }
       return getCreatedTs(b) - getCreatedTs(a);
     });
-  }, [credentials, searchQuery, sortBy, selectedCategory, vaultSection]);
+  }, [credentials, searchQuery, sortBy, selectedCategory, vaultSection, filterFavorites, filterHasAttachments, filterWeakPassword]);
+
+  const activeFilterCount =
+    Number(filterFavorites) +
+    Number(filterHasAttachments) +
+    Number(filterWeakPassword) +
+    Number(selectedCategory !== 'All');
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('All');
+    setFilterFavorites(false);
+    setFilterHasAttachments(false);
+    setFilterWeakPassword(false);
+  };
 
   // Views
   const renderHome = () => (
@@ -475,16 +504,76 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           </div>
         </div>
 
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-          <input
-            type="text"
-            placeholder="Search credentials, tags..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-100 border-none rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all outline-none text-sm"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <input
+              type="text"
+              placeholder="Search credentials, tags..."
+              className="w-full pl-10 pr-4 py-2 bg-slate-100 border-none rounded-xl focus:ring-2 focus:ring-indigo-500 transition-all outline-none text-sm"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <button
+            type="button"
+            aria-label="Toggle advanced filters"
+            onClick={() => setShowFilters((v) => !v)}
+            className={`p-2 rounded-xl border transition-colors relative ${
+              showFilters || activeFilterCount > 0
+                ? 'bg-indigo-50 border-indigo-200 text-indigo-600'
+                : 'bg-slate-100 border-transparent text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <SlidersHorizontal size={18} />
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
         </div>
+        {showFilters && (
+          <div className="flex flex-wrap items-center gap-2 pt-3">
+            <button
+              type="button"
+              onClick={() => setFilterFavorites((v) => !v)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                filterFavorites ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Favorites Only
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterHasAttachments((v) => !v)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                filterHasAttachments ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Has Attachments
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterWeakPassword((v) => !v)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                filterWeakPassword ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Weak Passwords
+            </button>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-slate-500 hover:text-slate-800"
+              >
+                <X size={12} />
+                Clear Filters
+              </button>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-1.5 pt-3">
           {[
             { id: 'active', label: 'Vault', count: sectionCounts.active },
@@ -549,6 +638,15 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           <div className="flex flex-col items-center justify-center h-64 text-slate-400">
             <Lock size={48} className="mb-3 opacity-20" />
             <p className="text-sm">No credentials found</p>
+            {(activeFilterCount > 0 || searchQuery.trim()) && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="mt-3 px-4 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
+              >
+                Clear Filters
+              </button>
+            )}
           </div>
         ) : (
           filteredCredentials.map(item => (
