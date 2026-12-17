@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag } from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -60,6 +60,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const [editingId, setEditingId] = useState(null);
   const [sortBy, setSortBy] = useState('favorites');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [vaultSection, setVaultSection] = useState('active');
   const [showPassword, setShowPassword] = useState({});
   const [backupModalMode, setBackupModalMode] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
@@ -289,8 +290,76 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   };
 
   const deleteCredential = async (id) => {
-    await persistRecords(credentials.filter(c => c.id !== id));
-    if (selectedItem?.id === id) setView('home');
+    const target = credentials.find((c) => c.id === id);
+    if (!target) return;
+    const now = Date.now();
+    // If already in Trash, permanently purge it; otherwise soft-delete to Trash
+    if (target.isTrashed) {
+      await persistRecords(credentials.filter((c) => c.id !== id));
+    } else {
+      const nextRecords = credentials.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              isTrashed: true,
+              isArchived: false,
+              trashedAt: new Date(now).toLocaleDateString(),
+              trashedAtTs: now,
+              updatedAt: new Date(now).toLocaleDateString(),
+              updatedAtTs: now,
+            }
+          : c
+      );
+      await persistRecords(nextRecords);
+    }
+    if (selectedItem?.id === id) {
+      setSelectedItem(null);
+      setView('home');
+    }
+  };
+
+  const toggleArchiveCredential = async (id, e) => {
+    if (e) e.stopPropagation();
+    const now = Date.now();
+    const nextRecords = credentials.map((c) =>
+      c.id === id
+        ? {
+            ...c,
+            isArchived: !c.isArchived,
+            isTrashed: false,
+            updatedAt: new Date(now).toLocaleDateString(),
+            updatedAtTs: now,
+          }
+        : c
+    );
+    const saved = await persistRecords(nextRecords);
+    if (saved && selectedItem?.id === id) {
+      setSelectedItem(nextRecords.find((c) => c.id === id) || null);
+      setView('home');
+    }
+  };
+
+  const restoreCredential = async (id, e) => {
+    if (e) e.stopPropagation();
+    const now = Date.now();
+    const nextRecords = credentials.map((c) =>
+      c.id === id
+        ? {
+            ...c,
+            isTrashed: false,
+            isArchived: false,
+            trashedAt: null,
+            trashedAtTs: null,
+            updatedAt: new Date(now).toLocaleDateString(),
+            updatedAtTs: now,
+          }
+        : c
+    );
+    const saved = await persistRecords(nextRecords);
+    if (saved && selectedItem?.id === id) {
+      setSelectedItem(nextRecords.find((c) => c.id === id) || null);
+      setView('home');
+    }
   };
 
   const resetForm = () => {
@@ -326,9 +395,18 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   };
 
   // Filtered List
+  const sectionCounts = useMemo(() => ({
+    active: credentials.filter((c) => !c.isArchived && !c.isTrashed).length,
+    archive: credentials.filter((c) => c.isArchived && !c.isTrashed).length,
+    trash: credentials.filter((c) => c.isTrashed).length,
+  }), [credentials]);
+
   const filteredCredentials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const filtered = credentials.filter((item) => {
+      if (vaultSection === 'active' && (item.isArchived || item.isTrashed)) return false;
+      if (vaultSection === 'archive' && (!item.isArchived || item.isTrashed)) return false;
+      if (vaultSection === 'trash' && !item.isTrashed) return false;
       const matchesCategory =
         selectedCategory === 'All' || (item.category || 'Personal') === selectedCategory;
       if (!matchesCategory) return false;
@@ -360,7 +438,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       }
       return getCreatedTs(b) - getCreatedTs(a);
     });
-  }, [credentials, searchQuery, sortBy, selectedCategory]);
+  }, [credentials, searchQuery, sortBy, selectedCategory, vaultSection]);
 
   // Views
   const renderHome = () => (
@@ -406,6 +484,29 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 pt-3">
+          {[
+            { id: 'active', label: 'Vault', count: sectionCounts.active },
+            { id: 'archive', label: 'Archive', count: sectionCounts.archive },
+            { id: 'trash', label: 'Trash', count: sectionCounts.trash },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setVaultSection(tab.id)}
+              className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+                vaultSection === tab.id
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${vaultSection === tab.id ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}`}>
+                {tab.count}
+              </span>
+            </button>
+          ))}
         </div>
         <div className="flex gap-2 overflow-x-auto pt-3 pb-1 no-scrollbar">
           {['All', ...DEFAULT_CATEGORIES].map((cat) => (
@@ -671,17 +772,38 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           >
             <Star size={20} className={selectedItem.isFavorite ? 'fill-amber-400' : ''} />
           </button>
+          {!selectedItem.isTrashed && (
+            <button
+              type="button"
+              aria-label={selectedItem.isArchived ? 'Unarchive credential' : 'Archive credential'}
+              onClick={() => toggleArchiveCredential(selectedItem.id)}
+              className={`p-2 rounded-full transition-colors ${selectedItem.isArchived ? 'text-indigo-600 bg-indigo-50' : 'text-slate-500 hover:bg-slate-100'}`}
+            >
+              <Archive size={20} />
+            </button>
+          )}
+          {selectedItem.isTrashed ? (
+            <button
+              type="button"
+              aria-label="Restore credential"
+              onClick={() => restoreCredential(selectedItem.id)}
+              className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-full"
+            >
+              <RotateCcw size={20} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Edit credential"
+              onClick={() => startEditCredential(selectedItem)}
+              className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-full"
+            >
+              <Pencil size={20} />
+            </button>
+          )}
           <button
             type="button"
-            aria-label="Edit credential"
-            onClick={() => startEditCredential(selectedItem)}
-            className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-full"
-          >
-            <Pencil size={20} />
-          </button>
-          <button
-            type="button"
-            aria-label="Delete credential"
+            aria-label={selectedItem.isTrashed ? 'Delete permanently' : 'Move to trash'}
             onClick={() => deleteCredential(selectedItem.id)}
             className="p-2 text-red-500 hover:bg-red-50 rounded-full"
           >
