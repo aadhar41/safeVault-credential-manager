@@ -1,4 +1,5 @@
 import { isBiometricAvailable, promptBiometricVerification } from '../services/auth/biometricAuth';
+import KoshakLogo from './KoshakLogo';
 import React, { useState } from 'react';
 import { Shield, Lock, KeyRound, Eye, EyeOff, AlertCircle, ArrowRight, Fingerprint } from 'lucide-react';
 
@@ -56,15 +57,15 @@ const VaultGate = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-slate-50 justify-between p-6 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
+    <div className="flex flex-col h-full bg-[#0E1726] text-white justify-between p-6 relative overflow-hidden pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <div className="space-y-6 mt-6">
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200">
-            <Shield size={34} />
+          <div className="p-3 rounded-3xl bg-[#162238] border border-[#D6BA82]/30 shadow-2xl">
+            <KoshakLogo size={76} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Koshak</h1>
-            <p className="text-xs font-medium text-slate-500 mt-1">
+            <h1 className="text-2xl font-bold tracking-tight text-[#EFE0B9]">Koshak</h1>
+            <p className="text-xs font-medium text-slate-400 mt-1">
               {vaultState.status === 'locked' && 'Vault Locked • AES-256-GCM Encrypted'}
               {vaultState.status === 'uninitialized' && 'Create Your Master Password'}
               {vaultState.status === 'migration_required' && 'Upgrade & Encrypt Existing Vault'}
@@ -87,7 +88,7 @@ const VaultGate = ({
           <div className="space-y-1">
             <label
               htmlFor="master-password-input"
-              className="text-xs font-semibold text-slate-500 uppercase tracking-wider"
+              className="text-xs font-semibold text-slate-400 uppercase tracking-wider"
             >
               Master Password
             </label>
@@ -100,7 +101,7 @@ const VaultGate = ({
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter master password (min 8 chars)"
                 autoComplete={isSetupMode ? 'new-password' : 'current-password'}
-                className="w-full pl-10 pr-12 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
+                className="w-full pl-10 pr-12 py-3 bg-[#0E1726] border border-slate-700 text-white placeholder-slate-500 rounded-xl focus:border-[#D6BA82] focus:ring-1 focus:ring-[#D6BA82] outline-none text-sm"
               />
               <button
                 type="button"
@@ -146,7 +147,7 @@ const VaultGate = ({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3.5 bg-indigo-600 text-white rounded-2xl font-bold shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 hover:bg-indigo-700 disabled:opacity-60 transition-all active:scale-[0.98]"
+            className="w-full py-3.5 bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-[#EFE0B9] rounded-2xl font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition-all active:scale-[0.98]"
           >
             <span>
               {submitting
@@ -175,7 +176,7 @@ const VaultGate = ({
                     setError(res.reason);
                   }
                 }}
-                className="w-full py-3 rounded-2xl bg-[#162238] border border-[#D6BA82]/30 text-[#EFE0B9] font-semibold text-sm flex items-center justify-center gap-2 hover:bg-[#1e2f4d] transition-colors"
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#EFE0B9] via-[#D6BA82] to-[#B39256] text-[#0E1726] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#D6BA82]/15 active:scale-[0.98] transition-transform"
               >
                 <Fingerprint size={18} className="text-[#D6BA82]" />
                 <span>Unlock with Fingerprint</span>

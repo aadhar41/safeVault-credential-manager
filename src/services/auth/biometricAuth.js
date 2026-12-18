@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { NativeBiometric } from '@capgo/capacitor-native-biometric';
+
 const BIOMETRIC_PREF_KEY = 'koshak_biometric_enabled';
 
 export function isBiometricEnabled() {
@@ -18,6 +21,10 @@ export function setBiometricEnabled(enabled) {
 
 export async function isBiometricAvailable() {
   try {
+    if (Capacitor.isNativePlatform()) {
+      const result = await NativeBiometric.isAvailable();
+      return Boolean(result.isAvailable);
+    }
     if (
       typeof window !== 'undefined' &&
       window.PublicKeyCredential &&
@@ -41,6 +48,16 @@ export async function promptBiometricVerification({ reason = 'Unlock Koshak Vaul
   }
 
   try {
+    if (Capacitor.isNativePlatform()) {
+      await NativeBiometric.verifyIdentity({
+        reason,
+        title: 'Koshak Biometric Unlock',
+        subtitle: 'Authenticate to access your vault',
+        description: 'Place your finger on the sensor',
+      });
+      return { ok: true, reason };
+    }
+
     const challenge = new Uint8Array(32);
     crypto.getRandomValues(challenge);
     await navigator.credentials.get({

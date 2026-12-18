@@ -1,3 +1,5 @@
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { useEffect, useRef } from 'react';
 
 export const DEFAULT_AUTO_LOCK_MS = 2 * 60 * 1000; // 2 minutes
@@ -45,21 +47,37 @@ export function useAutoLock({
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     let capListener = null;
-    const capApp = globalThis.Capacitor?.Plugins?.App;
-    if (lockOnBackground && capApp?.addListener) {
-      capListener = capApp.addListener('appStateChange', ({ isActive }) => {
-        if (!isActive && !suspendRef.current) {
+    let disposed = false;
+    const removeCapListener = (listener) => {
+      listener.remove().catch((error) => {
+        console.error('Failed to remove the native app-state listener.', error);
+      });
+    };
+
+    if (lockOnBackground && Capacitor.isNativePlatform()) {
+      CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (!disposed && !isActive && !suspendRef.current) {
           onLockRef.current?.();
         }
+      }).then((listener) => {
+        if (disposed) {
+          removeCapListener(listener);
+          return;
+        }
+
+        capListener = listener;
+      }).catch((error) => {
+        console.error('Failed to register the native app-state listener.', error);
       });
     }
 
     return () => {
+      disposed = true;
       if (timerRef.current) clearTimeout(timerRef.current);
       activityEvents.forEach((evt) => window.removeEventListener(evt, resetTimer));
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      if (capListener && typeof capListener.remove === 'function') {
-        capListener.remove();
+      if (capListener) {
+        removeCapListener(capListener);
       }
     };
   }, [isUnlocked, timeoutMs, lockOnBackground]);

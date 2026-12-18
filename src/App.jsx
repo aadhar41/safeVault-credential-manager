@@ -2,6 +2,7 @@ import { generateTotpCode, getTotpTimeRemaining, formatTotpCode, parseTotpSecret
 import { runSecurityAudit } from './services/crypto/securityAudit';
 import KoshakLogo from './components/KoshakLogo';
 import { isBiometricAvailable, promptBiometricVerification } from './services/auth/biometricAuth';
+import { App as CapacitorApp } from '@capacitor/app';
 import React, { useEffect, useState, useMemo } from 'react';
 import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert, ShieldCheck, Fingerprint, Unlock } from 'lucide-react';
 import VaultGate from './components/VaultGate';
@@ -428,6 +429,27 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       setAuthError(result.reason);
     }
   };
+
+  React.useEffect(() => {
+    let listener;
+    const setupBack = async () => {
+      try {
+        listener = await CapacitorApp.addListener('backButton', () => {
+          if (view === 'detail' || view === 'form' || view === 'audit') {
+            setView('home');
+          } else {
+            CapacitorApp.minimizeApp();
+          }
+        });
+      } catch {
+        // Not running in native Capacitor shell
+      }
+    };
+    setupBack();
+    return () => {
+      if (listener && typeof listener.remove === 'function') listener.remove();
+    };
+  }, [view]);
 
   const auditReport = useMemo(() => runSecurityAudit(credentials), [credentials]);
   const protected2faCount = useMemo(
