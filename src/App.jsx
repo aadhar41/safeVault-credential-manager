@@ -60,7 +60,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
 
   // Navigation & UI State
   const [searchQuery, setSearchQuery] = useState('');
-  const [view, setView] = useState('home'); // 'home', 'add', 'detail', 'audit'
+  const [view, setView] = useState('home'); // 'home', 'add', 'detail', 'audit', 'settings'
   const [selectedItem, setSelectedItem] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [sortBy, setSortBy] = useState('favorites');
@@ -78,6 +78,14 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const [copiedField, setCopiedField] = useState(null);
   const [isPickingFile, setIsPickingFile] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [settingsTab, setSettingsTab] = useState('general');
+  const [biometricPref, setBiometricPref] = useState(() => isBiometricEnabled());
+  const [autoLockSetting, setAutoLockSetting] = useState(
+    () => localStorage.getItem('koshak_autolock_ms') || String(autoLockMs)
+  );
+  const [clipboardSetting, setClipboardSetting] = useState(
+    () => localStorage.getItem('koshak_clipboard_ms') || '30000'
+  );
 
   // Form State
   const [formData, setFormData] = useState({
@@ -125,7 +133,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
 
   useAutoLock({
     isUnlocked: Boolean(dek),
-    timeoutMs: autoLockMs,
+    timeoutMs: Number(autoLockSetting) || autoLockMs,
     onLock: lockVault,
     suspendBackgroundLock: isPickingFile,
   });
@@ -139,7 +147,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     return () => window.removeEventListener('focus', resumeLock);
   }, [isPickingFile]);
 
-  const handleCopyField = async (fieldKey, textValue, autoClearMs = 0) => {
+  const handleCopyField = async (fieldKey, textValue, autoClearMs = Number(clipboardSetting)) => {
     try {
       await copySensitiveText(textValue, autoClearMs);
       setCopiedField(fieldKey);
@@ -435,7 +443,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     const setupBack = async () => {
       try {
         listener = await CapacitorApp.addListener('backButton', () => {
-          if (view === 'detail' || view === 'form' || view === 'audit') {
+          if (view === 'detail' || view === 'form' || view === 'audit' || view === 'settings') {
             setView('home');
           } else {
             CapacitorApp.minimizeApp();
@@ -450,11 +458,6 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       if (listener && typeof listener.remove === 'function') listener.remove();
     };
   }, [view]);
-
-  const [settingsTab, setSettingsTab] = React.useState('general');
-  const [biometricPref, setBiometricPref] = React.useState(() => isBiometricEnabled());
-  const [autoLockSetting, setAutoLockSetting] = React.useState(() => localStorage.getItem('koshak_autolock_ms') || '120000');
-  const [clipboardSetting, setClipboardSetting] = React.useState(() => localStorage.getItem('koshak_clipboard_ms') || '30000');
 
   const toggleBiometricPref = () => {
     const next = !biometricPref;
@@ -1074,7 +1077,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               type="button"
               aria-label="Copy 2FA code"
               disabled={!totpCode}
-              onClick={() => handleCopyField('totp', totpCode, 0)}
+              onClick={() => handleCopyField('totp', totpCode)}
               className="p-3 rounded-xl bg-white/10 hover:bg-white/20 transition-colors disabled:opacity-40"
             >
               {copiedField === 'totp' ? <Check size={18} className="text-emerald-400" /> : <Copy size={18} />}
@@ -1096,7 +1099,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                     <button
                       type="button"
                       aria-label="Copy username"
-                      onClick={() => handleCopyField('username', selectedItem.username, 0)}
+                      onClick={() => handleCopyField('username', selectedItem.username)}
                       className="p-1.5 text-slate-400 hover:text-[var(--koshak-gold-500)] rounded-lg"
                     >
                       {copiedField === 'username' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
@@ -1118,7 +1121,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                     <button
                       type="button"
                       aria-label="Copy email"
-                      onClick={() => handleCopyField('email', selectedItem.email, 0)}
+                      onClick={() => handleCopyField('email', selectedItem.email)}
                       className="p-1.5 text-slate-400 hover:text-[var(--koshak-gold-500)] rounded-lg"
                     >
                       {copiedField === 'email' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
@@ -1149,7 +1152,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                     <button
                       type="button"
                       aria-label="Copy password"
-                      onClick={() => handleCopyField('password', selectedItem.password, 0)}
+                      onClick={() => handleCopyField('password', selectedItem.password)}
                       className="p-1.5 text-slate-400 hover:text-[var(--koshak-gold-500)] rounded-lg"
                     >
                       {copiedField === 'password' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
@@ -1346,7 +1349,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3.5 pb-24">
+        <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3.5 pb-4">
           {settingsTab === 'general' && (
             <>
               <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3.5 shadow-sm">
@@ -1363,6 +1366,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                     type="button"
                     onClick={toggleBiometricPref}
                     aria-label="Toggle Biometric Unlock"
+                    aria-pressed={biometricPref}
                     className={`w-11 h-6 rounded-full transition-colors p-0.5 ${
                       biometricPref ? 'bg-[#0E1726]' : 'bg-slate-300'
                     }`}
@@ -1412,7 +1416,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setShowExportModal && setShowExportModal(true)}
+                    onClick={() => setBackupModalMode('export')}
                     className="p-3 rounded-xl bg-[#EFE0B9]/40 hover:bg-[#EFE0B9]/70 text-[#0E1726] font-bold text-xs flex flex-col items-center gap-1.5"
                   >
                     <Download size={18} />
@@ -1420,7 +1424,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => importInputRef?.current?.click()}
+                    onClick={() => setBackupModalMode('import')}
                     className="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex flex-col items-center gap-1.5"
                   >
                     <Upload size={18} />
@@ -1486,6 +1490,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
             </div>
           )}
         </div>
+        {renderBottomNav()}
       </div>
     );
   };
@@ -1552,7 +1557,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               {view === 'add' && renderAdd()}
               {view === 'detail' && renderDetail()}
               {view === 'audit' && renderAudit()}
-          {view === 'settings' && renderSettings()}
+              {view === 'settings' && renderSettings()}
               {backupModalMode && (
                 <BackupModal
                   mode={backupModalMode}
