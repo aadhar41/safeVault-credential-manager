@@ -1,6 +1,7 @@
 import { generateTotpCode, getTotpTimeRemaining, formatTotpCode, parseTotpSecret, isValidBase32Secret } from './services/crypto/totp';
 import { runSecurityAudit } from './services/crypto/securityAudit';
 import KoshakLogo from './components/KoshakLogo';
+import { isBiometricAvailable, promptBiometricVerification } from './services/auth/biometricAuth';
 import React, { useEffect, useState, useMemo } from 'react';
 import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert, ShieldCheck, Fingerprint, Unlock } from 'lucide-react';
 import VaultGate from './components/VaultGate';
@@ -416,6 +417,18 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   };
 
   // Filtered List
+  const handleBiometricUnlock = async () => {
+    const available = await isBiometricAvailable();
+    if (!available) {
+      setAuthError('Biometrics unavailable on this device. Please enter your Master Password.');
+      return;
+    }
+    const result = await promptBiometricVerification();
+    if (!result.ok) {
+      setAuthError(result.reason);
+    }
+  };
+
   const auditReport = useMemo(() => runSecurityAudit(credentials), [credentials]);
   const protected2faCount = useMemo(
     () => credentials.filter((c) => !c.isTrashed && !c.isArchived && c.totpSecret).length,
