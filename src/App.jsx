@@ -416,6 +416,10 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
 
   // Filtered List
   const auditReport = useMemo(() => runSecurityAudit(credentials), [credentials]);
+  const protected2faCount = useMemo(
+    () => credentials.filter((c) => !c.isTrashed && !c.isArchived && c.totpSecret).length,
+    [credentials]
+  );
 
   const sectionCounts = useMemo(() => ({
     active: credentials.filter((c) => !c.isArchived && !c.isTrashed).length,
@@ -656,6 +660,21 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           ))}
         </div>
       </header>
+
+      <section
+        aria-label="Vault Overview"
+        data-testid="home-summary-strip"
+        className="mx-4 mt-3 rounded-2xl border border-[var(--koshak-gold-500)]/30 bg-[var(--koshak-navy-900)] px-4 py-3 text-white shadow-sm"
+      >
+        <h2 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--koshak-gold-300)]">
+          Vault Overview
+        </h2>
+        <div className="grid grid-cols-3 divide-x divide-white/10 text-center">
+          <p className="text-xs font-semibold">{sectionCounts.active} active</p>
+          <p className="text-xs font-semibold">{protected2faCount} with 2FA</p>
+          <p className="text-xs font-semibold">Health {auditReport.score}%</p>
+        </div>
+      </section>
 
       <main className="flex-1 overflow-y-auto p-4 space-y-3">
         {credentials.length > 0 && (
