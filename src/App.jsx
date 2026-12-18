@@ -1,6 +1,7 @@
 import { generateTotpCode, getTotpTimeRemaining, formatTotpCode, parseTotpSecret, isValidBase32Secret } from './services/crypto/totp';
+import { runSecurityAudit } from './services/crypto/securityAudit';
 import React, { useEffect, useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound } from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -56,7 +57,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
 
   // Navigation & UI State
   const [searchQuery, setSearchQuery] = useState('');
-  const [view, setView] = useState('home'); // 'home', 'add', 'detail'
+  const [view, setView] = useState('home'); // 'home', 'add', 'detail', 'audit'
   const [selectedItem, setSelectedItem] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [sortBy, setSortBy] = useState('favorites');
@@ -414,6 +415,8 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   };
 
   // Filtered List
+  const auditReport = useMemo(() => runSecurityAudit(credentials), [credentials]);
+
   const sectionCounts = useMemo(() => ({
     active: credentials.filter((c) => !c.isArchived && !c.isTrashed).length,
     archive: credentials.filter((c) => c.isArchived && !c.isTrashed).length,
@@ -529,6 +532,18 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
             <h1 className="text-xl font-bold tracking-tight text-slate-900">Koshak</h1>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Open security audit"
+              onClick={() => setView('audit')}
+              className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors relative"
+              title="Security Audit"
+            >
+              <ShieldAlert size={20} />
+              {(auditReport.weak.length > 0 || auditReport.reused.length > 0) && (
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-white" />
+              )}
+            </button>
             <button
               onClick={() => setBackupModalMode('export')}
               className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors"
@@ -1154,6 +1169,95 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     </div>
   );
 
+  const renderAudit = () => {
+    const scoreColor =
+      auditReport.score >= 80
+        ? 'text-emerald-400'
+        : auditReport.score >= 50
+          ? 'text-amber-400'
+          : 'text-red-400';
+
+    const sections = [
+      { key: 'weak', title: 'Weak Passwords', items: auditReport.weak, badge: 'bg-red-50 text-red-700' },
+      { key: 'reused', title: 'Reused Passwords', items: auditReport.reused, badge: 'bg-amber-50 text-amber-700' },
+      { key: 'missing2fa', title: 'Missing 2FA', items: auditReport.missing2fa, badge: 'bg-indigo-50 text-indigo-700' },
+    ];
+
+    return (
+      <div className="flex flex-col h-full bg-slate-50">
+        <header className="p-4 pt-[calc(1rem+env(safe-area-inset-top))] bg-white border-b flex items-center gap-4 sticky top-0 z-10">
+          <button
+            type="button"
+            aria-label="Back to vault"
+            onClick={() => setView('home')}
+            className="p-2 hover:bg-slate-100 rounded-full text-slate-600"
+          >
+            <ChevronLeft />
+          </button>
+          <h2 className="text-lg font-bold text-slate-900">Security Audit</h2>
+        </header>
+
+        <main className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Vault Health Score</p>
+              <p className={`text-4xl font-bold mt-1 ${scoreColor}`} data-testid="audit-score">
+                {auditReport.score}%
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                Scanned {auditReport.total} active {auditReport.total === 1 ? 'credential' : 'credentials'} locally
+              </p>
+            </div>
+            <ShieldAlert size={36} className={scoreColor} />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            {sections.map((s) => (
+              <div key={s.key} className="bg-white rounded-2xl p-3 border border-slate-100 text-center">
+                <p className="text-xl font-bold text-slate-900">{s.items.length}</p>
+                <p className="text-[10px] font-semibold text-slate-500 mt-0.5">{s.title}</p>
+              </div>
+            ))}
+          </div>
+
+          {sections.map((section) => (
+            <div key={section.key} className="bg-white rounded-2xl p-4 border border-slate-100 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">{section.title}</h3>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${section.badge}`}>
+                  {section.items.length}
+                </span>
+              </div>
+              {section.items.length === 0 ? (
+                <p className="text-xs text-slate-400">All clear — no issues found.</p>
+              ) : (
+                <div className="space-y-2">
+                  {section.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedItem(item);
+                        startEditCredential(item);
+                      }}
+                      className="w-full p-3 rounded-xl border border-slate-100 hover:bg-slate-50 flex items-center justify-between text-left transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{item.username || item.email}</p>
+                      </div>
+                      <span className="text-[11px] font-bold text-indigo-600 ml-2">Fix</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </main>
+      </div>
+    );
+  };
+
   return (
     <div className="flex items-center justify-center min-h-screen bg-slate-900 p-0 sm:p-4">
       <div className="w-full max-w-md h-[100vh] sm:h-[800px] bg-white sm:rounded-[3rem] sm:border-[8px] border-slate-800 shadow-2xl relative overflow-hidden">
@@ -1173,6 +1277,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               {view === 'home' && renderHome()}
               {view === 'add' && renderAdd()}
               {view === 'detail' && renderDetail()}
+              {view === 'audit' && renderAudit()}
               {backupModalMode && (
                 <BackupModal
                   mode={backupModalMode}
