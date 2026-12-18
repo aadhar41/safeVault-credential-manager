@@ -52,3 +52,12 @@
   border-radius: 1rem;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
+
+/* Hide scrollbars inside phone preview & chip rows while keeping scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

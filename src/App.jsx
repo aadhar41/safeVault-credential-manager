@@ -529,11 +529,11 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   // Views
   const renderHome = () => (
     <div className="flex flex-col h-full bg-slate-50">
-      <header className="p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] bg-white border-b border-slate-200">
+      <header className="p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] bg-[var(--koshak-navy-900)] text-white border-b border-[var(--koshak-gold-500)]/20">
         <div className="flex justify-between items-center mb-4">
-          <div className="flex items-center gap-2 text-indigo-600">
+          <div className="flex items-center gap-2 text-[var(--koshak-gold-500)]">
             <Shield size={28} />
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">Koshak</h1>
+            <h1 className="text-xl font-bold tracking-tight text-white">Koshak</h1>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -590,13 +590,13 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
             onClick={() => setShowFilters((v) => !v)}
             className={`p-2 rounded-xl border transition-colors relative ${
               showFilters || activeFilterCount > 0
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-600'
+                ? 'bg-indigo-50 border-indigo-200 text-[var(--koshak-gold-500)]'
                 : 'bg-slate-100 border-transparent text-slate-600 hover:bg-slate-200'
             }`}
           >
             <SlidersHorizontal size={18} />
             {activeFilterCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full koshak-gold-btn text-[10px] font-bold flex items-center justify-center">
                 {activeFilterCount}
               </span>
             )}
@@ -617,7 +617,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               type="button"
               onClick={() => setFilterHasAttachments((v) => !v)}
               className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-                filterHasAttachments ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                filterHasAttachments ? 'koshak-gold-btn' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               Has Attachments
@@ -643,7 +643,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
             )}
           </div>
         )}
-        <div className="flex gap-2 overflow-x-auto pt-3 pb-1 no-scrollbar">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pt-3 pb-1 no-scrollbar">
           {['All', ...DEFAULT_CATEGORIES].map((cat) => (
             <button
               key={cat}
@@ -651,7 +651,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               onClick={() => setSelectedCategory(cat)}
               className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                 selectedCategory === cat
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'koshak-gold-btn shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -676,7 +676,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
         </div>
       </section>
 
-      <main className="flex-1 overflow-y-auto p-4 space-y-3">
+      <main className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3">
         {credentials.length > 0 && (
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
@@ -703,7 +703,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="mt-3 px-4 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
+                className="mt-3 px-4 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-[var(--koshak-gold-500)] hover:bg-indigo-100"
               >
                 Clear Filters
               </button>
@@ -716,7 +716,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               onClick={() => { setSelectedItem(item); setView('detail'); }}
               className="p-4 bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex items-center gap-4"
             >
-              <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
+              <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-[var(--koshak-gold-500)]">
                 <Key size={20} />
               </div>
               <div className="flex-1 min-w-0">
@@ -732,7 +732,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                     </span>
                   )}
                   {Array.isArray(item.tags) && item.tags.slice(0, 2).map((tag) => (
-                    <span key={tag} className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">
+                    <span key={tag} className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-[var(--koshak-gold-500)]">
                       #{tag}
                     </span>
                   ))}
@@ -757,7 +757,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       {renderBottomNav()}
       <button
         onClick={() => { resetForm(); setView('add'); }}
-        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-6 w-14 h-14 bg-indigo-600 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-indigo-700 transition-colors active:scale-95 z-50 ring-4 ring-white"
+        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-6 w-14 h-14 koshak-gold-btn rounded-full shadow-lg flex items-center justify-center hover:bg-indigo-700 transition-colors active:scale-95 z-50 ring-4 ring-white"
       >
         <Plus size={28} />
       </button>
@@ -773,7 +773,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
         <h2 className="text-lg font-bold">{editingId !== null ? 'Edit Credential' : 'New Credential'}</h2>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-6 pt-6 pb-32">
+      <main className="flex-1 overflow-y-auto no-scrollbar px-6 pt-6 pb-32">
         <div className="space-y-6">
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Title *</label>
@@ -932,7 +932,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
         )}
         <button
           onClick={saveCredential}
-          className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+          className="w-full py-4 koshak-gold-btn rounded-2xl font-bold shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
         >
           <Save size={20} />
           {editingId !== null ? 'Update Credential' : 'Save Credential'}
@@ -964,7 +964,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               type="button"
               aria-label={selectedItem.isArchived ? 'Unarchive credential' : 'Archive credential'}
               onClick={() => toggleArchiveCredential(selectedItem.id)}
-              className={`p-2 rounded-full transition-colors ${selectedItem.isArchived ? 'text-indigo-600 bg-indigo-50' : 'text-slate-500 hover:bg-slate-100'}`}
+              className={`p-2 rounded-full transition-colors ${selectedItem.isArchived ? 'text-[var(--koshak-gold-500)] bg-indigo-50' : 'text-slate-500 hover:bg-slate-100'}`}
             >
               <Archive size={20} />
             </button>
@@ -983,7 +983,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               type="button"
               aria-label="Edit credential"
               onClick={() => startEditCredential(selectedItem)}
-              className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-full"
+              className="p-2 text-[var(--koshak-gold-500)] hover:bg-indigo-50 rounded-full"
             >
               <Pencil size={20} />
             </button>
@@ -999,7 +999,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto p-6 space-y-6">
+      <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-6">
         {selectedItem.totpSecret && (
           <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm flex items-center justify-between">
             <div>
@@ -1040,7 +1040,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                       type="button"
                       aria-label="Copy username"
                       onClick={() => handleCopyField('username', selectedItem.username, 0)}
-                      className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg"
+                      className="p-1.5 text-slate-400 hover:text-[var(--koshak-gold-500)] rounded-lg"
                     >
                       {copiedField === 'username' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                     </button>
@@ -1062,7 +1062,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                       type="button"
                       aria-label="Copy email"
                       onClick={() => handleCopyField('email', selectedItem.email, 0)}
-                      className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg"
+                      className="p-1.5 text-slate-400 hover:text-[var(--koshak-gold-500)] rounded-lg"
                     >
                       {copiedField === 'email' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                     </button>
@@ -1085,7 +1085,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                     <button
                       type="button"
                       onClick={() => togglePasswordVisibility(selectedItem.id)}
-                      className="text-indigo-600 text-xs font-bold"
+                      className="text-[var(--koshak-gold-500)] text-xs font-bold"
                     >
                       {showPassword[selectedItem.id] ? 'HIDE' : 'SHOW'}
                     </button>
@@ -1093,7 +1093,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                       type="button"
                       aria-label="Copy password"
                       onClick={() => handleCopyField('password', selectedItem.password, 0)}
-                      className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg"
+                      className="p-1.5 text-slate-400 hover:text-[var(--koshak-gold-500)] rounded-lg"
                     >
                       {copiedField === 'password' ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                     </button>
@@ -1110,7 +1110,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               {selectedItem.category || 'Personal'}
             </span>
             {Array.isArray(selectedItem.tags) && selectedItem.tags.map((tag) => (
-              <span key={tag} className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600">
+              <span key={tag} className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-[var(--koshak-gold-500)]">
                 <Tag size={11} />
                 {tag}
               </span>
@@ -1138,7 +1138,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               {selectedItem.attachments.map(file => (
                 <div key={file.id} className="p-3 border border-slate-100 rounded-xl flex items-center justify-between hover:bg-slate-50 transition-colors">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
+                    <div className="p-2 bg-indigo-50 text-[var(--koshak-gold-500)] rounded-lg">
                       <FileText size={16} />
                     </div>
                     <div>
@@ -1148,7 +1148,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                   </div>
                   <button
                     onClick={() => downloadFile(file)}
-                    className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg"
+                    className="p-2 text-[var(--koshak-gold-500)] hover:bg-indigo-50 rounded-lg"
                   >
                     <Download size={16} />
                   </button>
@@ -1177,12 +1177,12 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     const sections = [
       { key: 'weak', title: 'Weak Passwords', items: auditReport.weak, badge: 'bg-red-50 text-red-700' },
       { key: 'reused', title: 'Reused Passwords', items: auditReport.reused, badge: 'bg-amber-50 text-amber-700' },
-      { key: 'missing2fa', title: 'Missing 2FA', items: auditReport.missing2fa, badge: 'bg-indigo-50 text-indigo-700' },
+      { key: 'missing2fa', title: 'Missing 2FA', items: auditReport.missing2fa, badge: 'bg-[var(--koshak-gold-100)] text-[var(--koshak-navy-900)]' },
     ];
 
     return (
       <div className="flex flex-col h-full bg-slate-50">
-        <header className="p-4 pt-[calc(1rem+env(safe-area-inset-top))] bg-white border-b flex items-center gap-4 sticky top-0 z-10">
+        <header className="p-4 pt-[calc(1rem+env(safe-area-inset-top))] bg-[var(--koshak-navy-900)] text-white border-b border-[var(--koshak-gold-500)]/20 flex items-center gap-4 sticky top-0 z-10">
           <button
             type="button"
             aria-label="Back to vault"
@@ -1191,10 +1191,10 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           >
             <ChevronLeft />
           </button>
-          <h2 className="text-lg font-bold text-slate-900">Security Audit</h2>
+          <h2 className="text-lg font-bold text-white">Security Audit</h2>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-5 space-y-5">
+        <main className="flex-1 overflow-y-auto no-scrollbar p-5 space-y-5">
           <div className="bg-[var(--koshak-navy-900)] border border-[var(--koshak-gold-500)]/30 text-white rounded-2xl p-6 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Vault Health Score</p>
@@ -1243,7 +1243,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                         <p className="text-xs font-semibold text-slate-900 truncate">{item.title}</p>
                         <p className="text-[11px] text-slate-500 truncate">{item.username || item.email}</p>
                       </div>
-                      <span className="text-[11px] font-bold text-indigo-600 ml-2">Fix</span>
+                      <span className="text-[11px] font-bold text-[var(--koshak-gold-500)] ml-2">Fix</span>
                     </button>
                   ))}
                 </div>
