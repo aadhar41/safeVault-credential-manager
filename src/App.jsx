@@ -1,10 +1,10 @@
 import { generateTotpCode, getTotpTimeRemaining, formatTotpCode, parseTotpSecret, isValidBase32Secret } from './services/crypto/totp';
 import { runSecurityAudit } from './services/crypto/securityAudit';
 import KoshakLogo from './components/KoshakLogo';
-import { isBiometricAvailable, promptBiometricVerification } from './services/auth/biometricAuth';
+import { isBiometricAvailable, isBiometricEnabled, setBiometricEnabled as saveBiometricPref, promptBiometricVerification } from './services/auth/biometricAuth';
 import { App as CapacitorApp } from '@capacitor/app';
 import React, { useEffect, useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert, ShieldCheck, Fingerprint, Unlock } from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert, ShieldCheck, Fingerprint, Unlock, Settings } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -450,6 +450,27 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       if (listener && typeof listener.remove === 'function') listener.remove();
     };
   }, [view]);
+
+  const [settingsTab, setSettingsTab] = React.useState('general');
+  const [biometricPref, setBiometricPref] = React.useState(() => isBiometricEnabled());
+  const [autoLockSetting, setAutoLockSetting] = React.useState(() => localStorage.getItem('koshak_autolock_ms') || '120000');
+  const [clipboardSetting, setClipboardSetting] = React.useState(() => localStorage.getItem('koshak_clipboard_ms') || '30000');
+
+  const toggleBiometricPref = () => {
+    const next = !biometricPref;
+    setBiometricPref(next);
+    saveBiometricPref(next);
+  };
+
+  const handleAutoLockChange = (val) => {
+    setAutoLockSetting(val);
+    localStorage.setItem('koshak_autolock_ms', val);
+  };
+
+  const handleClipboardChange = (val) => {
+    setClipboardSetting(val);
+    localStorage.setItem('koshak_clipboard_ms', val);
+  };
 
   const auditReport = useMemo(() => runSecurityAudit(credentials), [credentials]);
   const protected2faCount = useMemo(
@@ -1292,18 +1313,196 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     );
   };
 
+  const renderSettings = () => {
+    const archivedItems = credentials.filter((c) => c.isArchived && !c.isTrashed);
+    const trashedItems = credentials.filter((c) => c.isTrashed);
+
+    return (
+      <div className="flex flex-col h-full bg-slate-50">
+        <header className="bg-[#0E1726] text-white px-4 pt-5 pb-4 rounded-b-3xl shadow-md sticky top-0 z-10">
+          <h1 className="text-base font-bold text-[#EFE0B9] flex items-center gap-2 mb-3">
+            <Settings size={18} className="text-[#D6BA82]" />
+            <span>Settings, Backups & Trash</span>
+          </h1>
+          <div className="grid grid-cols-3 gap-1.5 bg-[#162338] p-1 rounded-xl">
+            {[
+              { id: 'general', label: 'Security' },
+              { id: 'archive', label: `Archive (${archivedItems.length})` },
+              { id: 'trash', label: `Trash (${trashedItems.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSettingsTab(tab.id)}
+                className={`py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  settingsTab === tab.id
+                    ? 'bg-[#D6BA82] text-[#0E1726]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3.5 pb-24">
+          {settingsTab === 'general' && (
+            <>
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3.5 shadow-sm">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Cryptographic Protection
+                </p>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">Biometric Unlock (SV-017)</p>
+                    <p className="text-[11px] text-slate-500">Android Keystore BiometricPrompt</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleBiometricPref}
+                    aria-label="Toggle Biometric Unlock"
+                    className={`w-11 h-6 rounded-full transition-colors p-0.5 ${
+                      biometricPref ? 'bg-[#0E1726]' : 'bg-slate-300'
+                    }`}
+                  >
+                    <div
+                      className={`w-5 h-5 rounded-full transition-transform ${
+                        biometricPref ? 'translate-x-5 bg-[#D6BA82]' : 'translate-x-0 bg-white'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
+                  <span className="text-xs font-semibold text-slate-700">Auto-Lock Timeout</span>
+                  <select
+                    value={autoLockSetting}
+                    onChange={(e) => handleAutoLockChange(e.target.value)}
+                    aria-label="Auto-Lock Timeout"
+                    className="text-xs font-bold bg-slate-100 rounded-lg px-2.5 py-1.5 outline-none"
+                  >
+                    <option value="30000">30 seconds</option>
+                    <option value="60000">1 minute</option>
+                    <option value="120000">2 minutes</option>
+                    <option value="300000">5 minutes</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
+                  <span className="text-xs font-semibold text-slate-700">Clipboard Auto-Clear</span>
+                  <select
+                    value={clipboardSetting}
+                    onChange={(e) => handleClipboardChange(e.target.value)}
+                    aria-label="Clipboard Auto-Clear"
+                    className="text-xs font-bold bg-slate-100 rounded-lg px-2.5 py-1.5 outline-none"
+                  >
+                    <option value="15000">15 seconds</option>
+                    <option value="30000">30 seconds</option>
+                    <option value="60000">60 seconds</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-2.5 shadow-sm">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Encrypted Backup (.koshak JSON)
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowExportModal && setShowExportModal(true)}
+                    className="p-3 rounded-xl bg-[#EFE0B9]/40 hover:bg-[#EFE0B9]/70 text-[#0E1726] font-bold text-xs flex flex-col items-center gap-1.5"
+                  >
+                    <Download size={18} />
+                    <span>Export Backup</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => importInputRef?.current?.click()}
+                    className="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex flex-col items-center gap-1.5"
+                  >
+                    <Upload size={18} />
+                    <span>Import Backup</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {settingsTab === 'archive' && (
+            <div className="space-y-2.5">
+              {archivedItems.length === 0 ? (
+                <p className="text-center text-xs text-slate-400 py-10">No archived credentials</p>
+              ) : (
+                archivedItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3.5 bg-white rounded-2xl border border-slate-200/80 flex items-center justify-between"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{item.username || item.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setVaultSection('archive'); setView('home'); }}
+                      className="px-3 py-1.5 rounded-xl bg-[#EFE0B9]/60 text-[#0E1726] text-xs font-bold flex items-center gap-1"
+                    >
+                      <RotateCcw size={12} />
+                      <span>Manage</span>
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {settingsTab === 'trash' && (
+            <div className="space-y-2.5">
+              {trashedItems.length === 0 ? (
+                <p className="text-center text-xs text-slate-400 py-10">Trash is empty</p>
+              ) : (
+                trashedItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3.5 bg-white rounded-2xl border border-red-200/70 flex items-center justify-between"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
+                      <p className="text-[10px] font-semibold text-red-500">In recoverable trash</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setVaultSection('trash'); setView('home'); }}
+                      className="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 text-xs font-bold"
+                    >
+                      Manage
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const renderBottomNav = () => {
     const navItems = [
       { id: 'active', label: 'Vault', icon: ShieldCheck, count: sectionCounts.active, onClick: () => { setVaultSection('active'); setView('home'); }, active: view === 'home' && vaultSection === 'active' },
       { id: 'archive', label: 'Archive', icon: Archive, count: sectionCounts.archive, onClick: () => { setVaultSection('archive'); setView('home'); }, active: view === 'home' && vaultSection === 'archive' },
       { id: 'trash', label: 'Trash', icon: Trash2, count: sectionCounts.trash, onClick: () => { setVaultSection('trash'); setView('home'); }, active: view === 'home' && vaultSection === 'trash' },
       { id: 'audit', label: 'Audit', icon: ShieldAlert, count: auditReport.weak.length + auditReport.reused.length, onClick: () => setView('audit'), active: view === 'audit' },
+      { id: 'settings', label: 'Settings', icon: Settings, count: 0, onClick: () => setView('settings'), active: view === 'settings' },
     ];
 
     return (
       <nav
         aria-label="Primary navigation"
-        className="bg-white border-t border-slate-200 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 sticky bottom-0 z-20"
+        className="bg-white border-t border-slate-200 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 sticky bottom-0 z-20"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -1353,6 +1552,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               {view === 'add' && renderAdd()}
               {view === 'detail' && renderDetail()}
               {view === 'audit' && renderAudit()}
+          {view === 'settings' && renderSettings()}
               {backupModalMode && (
                 <BackupModal
                   mode={backupModalMode}
