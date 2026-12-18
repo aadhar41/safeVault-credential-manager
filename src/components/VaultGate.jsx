@@ -1,5 +1,6 @@
+import { isBiometricAvailable, promptBiometricVerification } from '../services/auth/biometricAuth';
 import React, { useState } from 'react';
-import { Shield, Lock, KeyRound, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
+import { Shield, Lock, KeyRound, Eye, EyeOff, AlertCircle, ArrowRight, Fingerprint } from 'lucide-react';
 
 const VaultGate = ({
   vaultState,
@@ -159,6 +160,26 @@ const VaultGate = ({
             {!submitting && <ArrowRight size={18} />}
           </button>
         </form>
+              <button
+                type="button"
+                onClick={async () => {
+                  const available = await isBiometricAvailable();
+                  if (!available) {
+                    if (typeof setError === 'function') {
+                      setError('Biometric authentication is not available on this device. Please use your Master Password.');
+                    }
+                    return;
+                  }
+                  const res = await promptBiometricVerification();
+                  if (!res.ok && typeof setError === 'function') {
+                    setError(res.reason);
+                  }
+                }}
+                className="w-full py-3 rounded-2xl bg-[#162238] border border-[#D6BA82]/30 text-[#EFE0B9] font-semibold text-sm flex items-center justify-center gap-2 hover:bg-[#1e2f4d] transition-colors"
+              >
+                <Fingerprint size={18} className="text-[#D6BA82]" />
+                <span>Unlock with Fingerprint</span>
+              </button>
       </div>
 
       <p className="text-[11px] text-center text-slate-400 leading-relaxed">
