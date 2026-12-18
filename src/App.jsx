@@ -1,7 +1,8 @@
 import { generateTotpCode, getTotpTimeRemaining, formatTotpCode, parseTotpSecret, isValidBase32Secret } from './services/crypto/totp';
 import { runSecurityAudit } from './services/crypto/securityAudit';
+import KoshakLogo from './components/KoshakLogo';
 import React, { useEffect, useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert, ShieldCheck, Fingerprint, Unlock } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -529,11 +530,11 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   // Views
   const renderHome = () => (
     <div className="flex flex-col h-full bg-slate-50">
-      <header className="p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] bg-[var(--koshak-navy-900)] text-white border-b border-[var(--koshak-gold-500)]/20">
+      <header className="p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] bg-[#0E1726] text-white rounded-b-3xl shadow-md border-b-0">
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center gap-2 text-[var(--koshak-gold-500)]">
-            <Shield size={28} />
-            <h1 className="text-xl font-bold tracking-tight text-white">Koshak</h1>
+            <KoshakLogo size={34} />
+            <h1 className="text-xl font-bold tracking-tight text-[#EFE0B9]">Koshak</h1>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -1182,7 +1183,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
 
     return (
       <div className="flex flex-col h-full bg-slate-50">
-        <header className="p-4 pt-[calc(1rem+env(safe-area-inset-top))] bg-[var(--koshak-navy-900)] text-white border-b border-[var(--koshak-gold-500)]/20 flex items-center gap-4 sticky top-0 z-10">
+        <header className="p-4 pt-[calc(1rem+env(safe-area-inset-top))] bg-[#0E1726] text-white rounded-b-3xl shadow-md border-b-0 flex items-center gap-4 sticky top-0 z-10">
           <button
             type="button"
             aria-label="Back to vault"
@@ -1195,7 +1196,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
         </header>
 
         <main className="flex-1 overflow-y-auto no-scrollbar p-5 space-y-5">
-          <div className="bg-[var(--koshak-navy-900)] border border-[var(--koshak-gold-500)]/30 text-white rounded-2xl p-6 shadow-sm flex items-center justify-between">
+          <div className="bg-[#0E1726] border border-[#D6BA82]/30 text-white rounded-2xl p-6 shadow-md shadow-sm flex items-center justify-between">
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Vault Health Score</p>
               <p className={`text-4xl font-bold mt-1 ${scoreColor}`} data-testid="audit-score">
@@ -1267,7 +1268,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     return (
       <nav
         aria-label="Primary navigation"
-        className="bg-[var(--koshak-navy-900)] border-t border-[var(--koshak-gold-500)]/20 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 sticky bottom-0 z-20"
+        className="bg-white border-t border-slate-200 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 sticky bottom-0 z-20"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -1279,8 +1280,8 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               aria-current={item.active ? 'page' : undefined}
               className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors relative ${
                 item.active
-                  ? 'text-[var(--koshak-gold-300)] bg-white/10'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'text-[#0E1726] bg-[#EFE0B9]/60 font-bold'
+                  : 'text-slate-400 hover:text-slate-600'
               }`}
             >
               <div className="relative">
