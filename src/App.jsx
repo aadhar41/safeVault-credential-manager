@@ -1,7 +1,7 @@
 import { generateTotpCode, getTotpTimeRemaining, formatTotpCode, parseTotpSecret, isValidBase32Secret } from './services/crypto/totp';
 import { runSecurityAudit } from './services/crypto/securityAudit';
 import React, { useEffect, useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert } from 'lucide-react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound, ShieldAlert, ShieldCheck } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -639,29 +639,6 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
             )}
           </div>
         )}
-        <div className="grid grid-cols-3 gap-1.5 pt-3">
-          {[
-            { id: 'active', label: 'Vault', count: sectionCounts.active },
-            { id: 'archive', label: 'Archive', count: sectionCounts.archive },
-            { id: 'trash', label: 'Trash', count: sectionCounts.trash },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setVaultSection(tab.id)}
-              className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
-                vaultSection === tab.id
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${vaultSection === tab.id ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}`}>
-                {tab.count}
-              </span>
-            </button>
-          ))}
-        </div>
         <div className="flex gap-2 overflow-x-auto pt-3 pb-1 no-scrollbar">
           {['All', ...DEFAULT_CATEGORIES].map((cat) => (
             <button
@@ -758,6 +735,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
         )}
       </main>
 
+      {renderBottomNav()}
       <button
         onClick={() => { resetForm(); setView('add'); }}
         className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-6 w-14 h-14 bg-indigo-600 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-indigo-700 transition-colors active:scale-95 z-50 ring-4 ring-white"
@@ -1254,7 +1232,49 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
             </div>
           ))}
         </main>
+        {renderBottomNav()}
       </div>
+    );
+  };
+
+  const renderBottomNav = () => {
+    const navItems = [
+      { id: 'active', label: 'Vault', icon: ShieldCheck, count: sectionCounts.active, onClick: () => { setVaultSection('active'); setView('home'); }, active: view === 'home' && vaultSection === 'active' },
+      { id: 'archive', label: 'Archive', icon: Archive, count: sectionCounts.archive, onClick: () => { setVaultSection('archive'); setView('home'); }, active: view === 'home' && vaultSection === 'archive' },
+      { id: 'trash', label: 'Trash', icon: Trash2, count: sectionCounts.trash, onClick: () => { setVaultSection('trash'); setView('home'); }, active: view === 'home' && vaultSection === 'trash' },
+      { id: 'audit', label: 'Audit', icon: ShieldAlert, count: auditReport.weak.length + auditReport.reused.length, onClick: () => setView('audit'), active: view === 'audit' },
+    ];
+
+    return (
+      <nav
+        aria-label="Primary navigation"
+        className="bg-[var(--koshak-navy-900)] border-t border-[var(--koshak-gold-500)]/20 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 sticky bottom-0 z-20"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              aria-current={item.active ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors relative ${
+                item.active
+                  ? 'text-[var(--koshak-gold-300)] bg-white/10'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <div className="relative">
+                <Icon size={18} />
+                {item.count > 0 && item.id === 'audit' && (
+                  <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-red-500" />
+                )}
+              </div>
+              <span className="text-[10px] font-semibold mt-0.5">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     );
   };
 
