@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { generateTotpCode, getTotpTimeRemaining, formatTotpCode, parseTotpSecret, isValidBase32Secret } from './services/crypto/totp';
+import React, { useEffect, useState, useMemo } from 'react';
+import { Plus, Search, Shield, Key, Mail, User, FileText, Paperclip, Eye, EyeOff, Trash2, ChevronLeft, Save, X, Lock, Download, Upload, Copy, Check, Pencil, Star, Tag, Archive, RotateCcw, SlidersHorizontal, KeyRound } from 'lucide-react';
 import VaultGate from './components/VaultGate';
 import BackupModal from './components/BackupModal';
 import PasswordGeneratorPanel from './components/PasswordGeneratorPanel';
@@ -61,6 +62,9 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const [sortBy, setSortBy] = useState('favorites');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [vaultSection, setVaultSection] = useState('active');
+  const [totpCode, setTotpCode] = useState('');
+  const [totpRemaining, setTotpRemaining] = useState(30);
+  const [totpError, setTotpError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [filterFavorites, setFilterFavorites] = useState(false);
   const [filterHasAttachments, setFilterHasAttachments] = useState(false);
@@ -153,6 +157,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   // Handle Form Input
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    setSaveError('');
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
@@ -216,6 +221,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       isFavorite: Boolean(item.isFavorite),
       category: item.category || 'Personal',
       tags: Array.isArray(item.tags) ? item.tags.join(', ') : (item.tags || ''),
+      totpSecret: item.totpSecret || '',
     });
     setView('add');
   };
@@ -240,6 +246,11 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       return;
     }
 
+    if (formData.totpSecret?.trim() && !isValidBase32Secret(formData.totpSecret)) {
+      setSaveError('Enter a valid Base32 TOTP secret or otpauth://totp URI.');
+      return;
+    }
+
     const now = Date.now();
     const formattedDate = new Date(now).toLocaleDateString();
     const normalizedTags = Array.isArray(formData.tags)
@@ -249,6 +260,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           .map((t) => t.trim().replace(/^#/, ''))
           .filter(Boolean);
     const entryCategory = formData.category || 'Personal';
+    const normalizedTotp = parseTotpSecret(formData.totpSecret || '');
 
     if (editingId !== null) {
       const nextRecords = credentials.map((item) =>
@@ -259,6 +271,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
               title: formData.title.trim(),
               category: entryCategory,
               tags: normalizedTags,
+              totpSecret: normalizedTotp,
               updatedAt: formattedDate,
               updatedAtTs: now,
             }
@@ -278,6 +291,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       title: formData.title.trim(),
       category: entryCategory,
       tags: normalizedTags,
+      totpSecret: normalizedTotp,
       isFavorite: Boolean(formData.isFavorite),
       id: now,
       createdAt: formattedDate,
@@ -378,6 +392,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       attachments: [],
       category: 'Personal',
       tags: '',
+      totpSecret: '',
       isFavorite: false,
     });
   };
@@ -404,6 +419,41 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     archive: credentials.filter((c) => c.isArchived && !c.isTrashed).length,
     trash: credentials.filter((c) => c.isTrashed).length,
   }), [credentials]);
+
+  useEffect(() => {
+    if (view !== 'detail' || !selectedItem?.totpSecret) {
+      setTotpCode('');
+      setTotpError('');
+      return;
+    }
+    if (!isValidBase32Secret(selectedItem.totpSecret)) {
+      setTotpCode('');
+      setTotpError('This credential has an invalid TOTP secret.');
+      return;
+    }
+    let active = true;
+    const refresh = async () => {
+      try {
+        const code = await generateTotpCode(selectedItem.totpSecret);
+        if (active) {
+          setTotpCode(code);
+          setTotpRemaining(getTotpTimeRemaining(30));
+          setTotpError('');
+        }
+      } catch {
+        if (active) {
+          setTotpCode('');
+          setTotpError('Unable to generate an authenticator code on this device.');
+        }
+      }
+    };
+    refresh();
+    const timer = setInterval(refresh, 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [view, selectedItem?.id, selectedItem?.totpSecret]);
 
   const filteredCredentials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -665,6 +715,11 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                     {item.category || 'Personal'}
                   </span>
+                  {item.totpSecret && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                      2FA
+                    </span>
+                  )}
                   {Array.isArray(item.tags) && item.tags.slice(0, 2).map((tag) => (
                     <span key={tag} className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">
                       #{tag}
@@ -794,6 +849,23 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
           </div>
 
           <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">2FA / TOTP Secret (optional)</label>
+            <div className="relative">
+              <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <input
+                name="totpSecret"
+                value={formData.totpSecret || ''}
+                onChange={handleInputChange}
+                placeholder="Base32 key or otpauth://totp/..."
+                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-mono"
+              />
+            </div>
+            {formData.totpSecret && !isValidBase32Secret(formData.totpSecret) && (
+              <p className="text-[11px] text-amber-600 font-medium">Enter a valid Base32 secret or otpauth://totp URI.</p>
+            )}
+          </div>
+
+          <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Notes</label>
             <textarea
               name="notes"
@@ -841,6 +913,11 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       </main>
 
       <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t bg-white fixed bottom-0 left-0 right-0">
+        {saveError && (
+          <p role="alert" className="mb-2 text-center text-xs font-medium text-red-600">
+            {saveError}
+          </p>
+        )}
         <button
           onClick={saveCredential}
           className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
@@ -911,6 +988,31 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
       </header>
 
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
+        {selectedItem.totpSecret && (
+          <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-[10px] uppercase font-bold text-amber-300 tracking-wider flex items-center gap-1.5">
+                <KeyRound size={12} />
+                2FA Authenticator Code
+              </p>
+              <p className="text-2xl font-mono font-bold tracking-widest mt-1" data-testid="totp-code">
+                {totpCode ? formatTotpCode(totpCode) : '--- ---'}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-1">Refreshes in {totpRemaining}s</p>
+              {totpError && <p role="alert" className="mt-1 text-[11px] text-red-300">{totpError}</p>}
+            </div>
+            <button
+              type="button"
+              aria-label="Copy 2FA code"
+              disabled={!totpCode}
+              onClick={() => handleCopyField('totp', totpCode, 0)}
+              className="p-3 rounded-xl bg-white/10 hover:bg-white/20 transition-colors disabled:opacity-40"
+            >
+              {copiedField === 'totp' ? <Check size={18} className="text-emerald-400" /> : <Copy size={18} />}
+            </button>
+          </div>
+        )}
+
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-6">
           <div className="space-y-4">
             {selectedItem.username && (
