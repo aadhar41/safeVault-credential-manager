@@ -70,3 +70,14 @@
   --koshak-gold-mid: #D6BA82;
   --koshak-gold-dark: #B39256;
 }
+
+/* Safe-area helpers for Android 3-button & gesture navigation bars */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.pb-safe-lg {
+  padding-bottom: max(1.75rem, calc(env(safe-area-inset-bottom) + 1rem));
+}
+.pt-safe {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}

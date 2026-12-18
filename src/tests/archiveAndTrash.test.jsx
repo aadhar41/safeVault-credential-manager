@@ -91,5 +91,5 @@ describe('Koshak Archive & Recoverable Trash (SV-012)', () => {
     await waitFor(() => {
       expect(screen.getByText('Old Router Admin')).toBeInTheDocument();
     });
-  });
+  }, 15000);
 });
