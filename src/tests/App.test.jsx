@@ -1,7 +1,12 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import App from '../App';
-import { LEGACY_PLAINTEXT_KEY, VAULT_V2_KEY } from '../services/storage/vaultStorage';
+import { createEncryptedBackup } from '../services/backup/encryptedBackup';
+import {
+  initializeNewVault,
+  LEGACY_PLAINTEXT_KEY,
+  VAULT_V2_KEY,
+} from '../services/storage/vaultStorage';
 
 describe('Koshak Encrypted Vault Lifecycle', () => {
   beforeEach(() => {
@@ -100,5 +105,49 @@ describe('Koshak Encrypted Vault Lifecycle', () => {
     await waitFor(() => {
       expect(screen.getByText('GitHub Account')).toBeInTheDocument();
     });
+  });
+
+  it('merges an imported backup without duplicating matching vault records', async () => {
+    const seededRecord = {
+      id: 'existing-record',
+      title: 'Existing account',
+      username: 'existing-user',
+      password: 'TestOnlyPassword#1',
+      updatedAtTs: 200,
+      attachments: [],
+    };
+    const backupPassphrase = 'BackupPass#2026';
+    const masterPassword = 'MasterPass#2026';
+
+    await initializeNewVault(masterPassword, [seededRecord], 1000);
+    const encryptedBackup = await createEncryptedBackup([seededRecord], backupPassphrase, 1000);
+    render(<App kdfIterations={1000} />);
+
+    fireEvent.change(screen.getByLabelText(/^Master Password$/i), {
+      target: { value: masterPassword },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Unlock Vault/i }));
+    await screen.findByText('Existing account');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import Backup' }));
+    fireEvent.change(screen.getByLabelText('Choose backup file'), {
+      target: {
+        files: [new File([encryptedBackup], 'koshak-backup.json', { type: 'application/json' })],
+      },
+    });
+    await screen.findByText('koshak-backup.json');
+    fireEvent.change(screen.getByLabelText('Backup Passphrase'), {
+      target: { value: backupPassphrase },
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Decrypt & Merge Records/i })).toBeEnabled();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Decrypt & Merge Records/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('1 Item')).toBeInTheDocument();
+    expect(screen.getAllByText('Existing account')).toHaveLength(1);
   });
 });

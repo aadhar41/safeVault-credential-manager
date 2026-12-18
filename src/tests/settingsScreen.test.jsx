@@ -31,8 +31,11 @@ describe('Koshak Settings Screen', () => {
 
     const biometricToggle = screen.getByRole('button', { name: 'Toggle Biometric Unlock' });
     fireEvent.click(biometricToggle);
-    expect(biometricToggle).toHaveAttribute('aria-pressed', 'true');
-    expect(localStorage.getItem('koshak_biometric_enabled')).toBe('true');
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/not available on this device/i);
+    });
+    expect(biometricToggle).toHaveAttribute('aria-pressed', 'false');
+    expect(localStorage.getItem('koshak_biometric_enabled')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Auto-Lock Timeout'), {
       target: { value: '300000' },

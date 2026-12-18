@@ -75,4 +75,22 @@ describe('Koshak Attachment Upload & Credential Viewing', () => {
       expect(screen.getByText('backup-codes.txt')).toBeInTheDocument();
     });
   });
+
+  it('uses the credential form submit action and explains missing required titles', async () => {
+    await initializeNewVault('EmptyCredentialTest#1', [], 1000);
+    render(<App kdfIterations={1000} autoLockMs={60000} />);
+
+    fireEvent.change(screen.getByLabelText(/^Master Password$/i), {
+      target: { value: 'EmptyCredentialTest#1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Unlock Vault/i }));
+    await screen.findByText(/No credentials found/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add credential' }));
+    expect(screen.getByRole('form', { name: 'Credential details' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Title/i)).toHaveAttribute('aria-required', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Credential' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/enter a title/i);
+  });
 });

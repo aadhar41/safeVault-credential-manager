@@ -2,6 +2,7 @@ import {
   createVaultEnvelope,
   unlockVaultEnvelope,
   encryptPayload,
+  decryptPayload,
   rotateVaultPassword,
 } from '../crypto/vaultCrypto';
 
@@ -76,6 +77,24 @@ export async function unlockStoredVault(masterPassword) {
   }
   const envelope = JSON.parse(raw);
   return unlockVaultEnvelope(envelope, masterPassword);
+}
+
+export async function unlockStoredVaultWithDek(dek) {
+  const raw = localStorage.getItem(VAULT_V2_KEY);
+  if (!raw) {
+    throw new Error('No encrypted vault found.');
+  }
+
+  const envelope = JSON.parse(raw);
+  if (envelope?.version !== 2 || !envelope?.vault) {
+    throw new Error('Invalid or unsupported vault envelope format.');
+  }
+
+  const payload = await decryptPayload(envelope.vault, dek);
+  return {
+    dek,
+    records: Array.isArray(payload.records) ? payload.records : [],
+  };
 }
 
 export async function saveVaultRecords(records, dek) {

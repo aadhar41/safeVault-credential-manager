@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Download, Upload, X, AlertCircle, KeyRound } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import {
   createEncryptedBackup,
   parseAndDecryptBackup,
@@ -19,17 +22,37 @@ const BackupModal = ({
   const [isLegacyFile, setIsLegacyFile] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [readingFile, setReadingFile] = useState(false);
+  const [exportedBackup, setExportedBackup] = useState(null);
 
-  const handleFileSelect = (e) => {
+  useEffect(() => () => {
+    if (exportedBackup?.url) {
+      URL.revokeObjectURL(exportedBackup.url);
+    }
+  }, [exportedBackup]);
+
+  const handleFileSelect = (event) => {
     setError('');
-    const file = e.target.files?.[0];
+    setRawFileContent('');
+    setFileName('');
+    setIsLegacyFile(false);
+
+    const file = event.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
 
+    if (file.size > 25 * 1024 * 1024) {
+      setError('Backup file exceeds maximum allowed size (25 MB).');
+      setFileName('');
+      return;
+    }
+
+    setReadingFile(true);
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = String(event.target?.result || '');
       setRawFileContent(text);
+      setReadingFile(false);
       try {
         const preview = JSON.parse(text);
         setIsLegacyFile(Array.isArray(preview));
@@ -37,40 +60,71 @@ const BackupModal = ({
         setIsLegacyFile(false);
       }
     };
-    reader.readAsText(file);
+    reader.onerror = () => {
+      setReadingFile(false);
+      setError('Unable to read the selected backup file. Please choose it again.');
+    };
+    reader.onabort = () => {
+      setReadingFile(false);
+      setError('Reading the selected backup file was cancelled.');
+    };
+
+    try {
+      reader.readAsText(file);
+    } catch {
+      setReadingFile(false);
+      setError('Unable to read the selected backup file. Please choose it again.');
+    }
   };
 
-  const triggerDownloadOrShare = async (encryptedJsonStr) => {
-    const exportFileName = `koshak-backup-${new Date().toISOString().split('T')[0]}.json`;
-
-    if (navigator.share) {
-      try {
-        const file = new File([encryptedJsonStr], exportFileName, { type: 'application/json' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: 'Koshak Encrypted Backup',
-          });
-          return;
-        }
-      } catch (shareErr) {
-        if (shareErr.name === 'AbortError') return;
-      }
+  const canShareBackup = () => {
+    if (Capacitor.isNativePlatform()) {
+      return true;
     }
 
-    const blob = new Blob([encryptedJsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = exportFileName;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
+    if (!exportedBackup || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
+      return false;
+    }
 
-    setTimeout(() => {
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }, 5000);
+    try {
+      return navigator.canShare({ files: [exportedBackup.file] });
+    } catch {
+      return false;
+    }
+  };
+
+  const handleShareBackup = async () => {
+    if (!exportedBackup || !canShareBackup()) {
+      setError('Sharing files is not supported here. Download the backup file instead.');
+      return;
+    }
+
+    setError('');
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const savedFile = await Filesystem.writeFile({
+          path: exportedBackup.fileName,
+          data: exportedBackup.content,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        });
+        await Share.share({
+          files: [savedFile.uri],
+          title: 'Koshak Encrypted Backup',
+          dialogTitle: 'Save encrypted backup',
+        });
+      } else {
+        await navigator.share({
+          files: [exportedBackup.file],
+          title: 'Koshak Encrypted Backup',
+        });
+      }
+      onClose();
+    } catch (shareError) {
+      if (shareError?.name !== 'AbortError') {
+        setError('Unable to share the backup. Download the encrypted file instead.');
+      }
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -90,10 +144,12 @@ const BackupModal = ({
       setBusy(true);
       try {
         const encryptedJson = await createEncryptedBackup(records, password, kdfIterations);
-        await triggerDownloadOrShare(encryptedJson);
-        onClose();
+        const fileName = `koshak-backup-${new Date().toISOString().split('T')[0]}.json`;
+        const file = new File([encryptedJson], fileName, { type: 'application/json' });
+        const url = URL.createObjectURL(file);
+        setExportedBackup({ file, fileName, url, content: encryptedJson });
       } catch (err) {
-        setError(err.message || 'Failed to create encrypted backup.');
+        setError(err instanceof Error ? err.message : 'Failed to create encrypted backup.');
       } finally {
         setBusy(false);
       }
@@ -101,6 +157,10 @@ const BackupModal = ({
     }
 
     // Import mode
+    if (readingFile) {
+      setError('Wait for the selected backup file to finish loading.');
+      return;
+    }
     if (!rawFileContent) {
       setError('Please select a backup .json file first.');
       return;
@@ -114,14 +174,12 @@ const BackupModal = ({
     try {
       const result = await parseAndDecryptBackup(rawFileContent, password);
       if (result.records.length === 0) {
-        setError('No valid credential records found in backup.');
-        setBusy(false);
-        return;
+        throw new Error('No valid credential records found in backup.');
       }
       await onImportRecords(result.records);
       onClose();
     } catch (err) {
-      setError(err.message || 'Failed to decrypt backup file.');
+      setError(err instanceof Error ? err.message : 'Failed to decrypt backup file.');
     } finally {
       setBusy(false);
     }
@@ -133,7 +191,7 @@ const BackupModal = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="backup-modal-title"
-        className="w-full max-w-md space-y-5 rounded-t-3xl border border-[#D6BA82]/30 bg-[#0E1726] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-white shadow-2xl sm:rounded-3xl"
+        className="max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-md space-y-5 overflow-y-auto rounded-t-3xl border border-[#D6BA82]/30 bg-[#0E1726] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-white shadow-2xl sm:rounded-3xl"
       >
         <div className="flex items-center justify-between border-b border-[#D6BA82]/20 pb-3">
           <div className="flex items-center gap-2 text-[#D6BA82]">
@@ -164,6 +222,7 @@ const BackupModal = ({
                 <input
                   type="file"
                   accept=".json,application/json"
+                  aria-label="Choose backup file"
                   onChange={handleFileSelect}
                   className="hidden"
                 />
@@ -228,15 +287,41 @@ const BackupModal = ({
             </div>
           )}
 
+          {mode === 'export' && exportedBackup && (
+            <div className="space-y-2 rounded-xl border border-emerald-300/20 bg-emerald-400/10 p-3 text-xs text-emerald-100">
+              <p role="status">Encrypted backup is ready. Save it before closing this dialog.</p>
+              <a
+                href={exportedBackup.url}
+                download={exportedBackup.fileName}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#162338] px-3 py-2.5 font-bold text-[#EFE0B9] hover:bg-[#1b2f4f]"
+              >
+                <Download size={15} />
+                Download encrypted backup
+              </a>
+              {canShareBackup() && (
+                <button
+                  type="button"
+                  onClick={handleShareBackup}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#D6BA82]/30 px-3 py-2.5 font-bold text-[#EFE0B9] hover:bg-[#162338]"
+                >
+                  <Upload size={15} />
+                  Share backup
+                </button>
+              )}
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || readingFile}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#D6BA82] py-3 text-sm font-bold text-[#0E1726] shadow-md hover:bg-[#EFE0B9] disabled:opacity-60"
           >
             {mode === 'export' ? <Download size={16} /> : <Upload size={16} />}
             <span>
-              {busy
-                ? 'Processing...'
+              {readingFile
+                ? 'Reading backup file...'
+                : busy
+                  ? 'Processing...'
                 : mode === 'export'
                   ? `Encrypt & Export (${records.length})`
                   : 'Decrypt & Merge Records'}

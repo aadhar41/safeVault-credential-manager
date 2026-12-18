@@ -1,19 +1,21 @@
-import { isBiometricAvailable, promptBiometricVerification } from '../services/auth/biometricAuth';
 import KoshakLogo from './KoshakLogo';
 import React, { useState } from 'react';
 import { Shield, Lock, KeyRound, Eye, EyeOff, AlertCircle, ArrowRight, Fingerprint } from 'lucide-react';
 
 const VaultGate = ({
   vaultState,
+  biometricEnabled,
   onInitialize,
   onMigrate,
   onUnlock,
+  onBiometricUnlock,
 }) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [biometricSubmitting, setBiometricSubmitting] = useState(false);
 
   const isSetupMode =
     vaultState.status === 'uninitialized' ||
@@ -53,6 +55,23 @@ const VaultGate = ({
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleBiometricUnlock = async () => {
+    setError('');
+    setBiometricSubmitting(true);
+
+    try {
+      await onBiometricUnlock();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Biometric unlock failed. Use your Master Password to unlock the vault.'
+      );
+    } finally {
+      setBiometricSubmitting(false);
     }
   };
 
@@ -161,26 +180,19 @@ const VaultGate = ({
             {!submitting && <ArrowRight size={18} />}
           </button>
         </form>
-              <button
-                type="button"
-                onClick={async () => {
-                  const available = await isBiometricAvailable();
-                  if (!available) {
-                    if (typeof setError === 'function') {
-                      setError('Biometric authentication is not available on this device. Please use your Master Password.');
-                    }
-                    return;
-                  }
-                  const res = await promptBiometricVerification();
-                  if (!res.ok && typeof setError === 'function') {
-                    setError(res.reason);
-                  }
-                }}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#EFE0B9] via-[#D6BA82] to-[#B39256] text-[#0E1726] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#D6BA82]/15 active:scale-[0.98] transition-transform"
-              >
-                <Fingerprint size={18} className="text-[#D6BA82]" />
-                <span>Unlock with Fingerprint</span>
-              </button>
+              {biometricEnabled && vaultState.status === 'locked' && (
+                <button
+                  type="button"
+                  onClick={handleBiometricUnlock}
+                  disabled={biometricSubmitting || submitting}
+                  className="w-full rounded-2xl bg-gradient-to-r from-[#EFE0B9] via-[#D6BA82] to-[#B39256] py-3 text-sm font-bold text-[#0E1726] shadow-lg shadow-[#D6BA82]/15 transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <Fingerprint size={18} />
+                    {biometricSubmitting ? 'Authenticating...' : 'Unlock with Biometrics'}
+                  </span>
+                </button>
+              )}
       </div>
 
       <p className="text-[11px] text-center text-slate-400 leading-relaxed">
