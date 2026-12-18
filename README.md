@@ -54,6 +54,7 @@ Koshak is a mobile-first credential manager built with React and packaged for An
 ### Credential Management
 
 - Add a credential with title, username, email, password, and notes.
+- Store an optional Base32 TOTP secret or authenticator URI and generate a live code.
 - Search credentials by title, username, or email.
 - Open a credential detail view.
 - Delete credentials.
