@@ -1,0 +1,54 @@
+:root {
+  /* Brand Surfaces (Midnight Navy) */
+  --koshak-navy-950: #060b14;
+  --koshak-navy-900: #0b1424;
+  --koshak-navy-800: #111f36;
+  --koshak-navy-700: #1b2f4f;
+
+  /* Champagne Gold Accents */
+  --koshak-gold-500: #d4af37;
+  --koshak-gold-400: #e2c25d;
+  --koshak-gold-300: #eed78a;
+  --koshak-gold-100: #faf3d7;
+
+  /* Neutral Surfaces */
+  --koshak-surface: #f8fafc;
+  --koshak-card: #ffffff;
+  --koshak-border: #e2e8f0;
+  --koshak-text: #0f172a;
+  --koshak-muted: #64748b;
+
+  /* Semantic Status */
+  --koshak-success: #059669;
+  --koshak-warning: #d97706;
+  --koshak-danger: #dc2626;
+}
+
+.koshak-header {
+  background-color: var(--koshak-navy-900);
+  color: #ffffff;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+.koshak-gold-btn {
+  background-color: var(--koshak-gold-500);
+  color: var(--koshak-navy-950);
+  font-weight: 700;
+}
+
+.koshak-gold-btn:hover {
+  background-color: var(--koshak-gold-400);
+}
+
+.koshak-gold-badge {
+  background-color: rgba(212, 175, 55, 0.16);
+  color: var(--koshak-gold-300);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+.koshak-card {
+  background-color: var(--koshak-card);
+  border: 1px solid var(--koshak-border);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}

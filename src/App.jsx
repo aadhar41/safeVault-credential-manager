@@ -1198,7 +1198,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
         </header>
 
         <main className="flex-1 overflow-y-auto p-5 space-y-5">
-          <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-sm flex items-center justify-between">
+          <div className="bg-[var(--koshak-navy-900)] border border-[var(--koshak-gold-500)]/30 text-white rounded-2xl p-6 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Vault Health Score</p>
               <p className={`text-4xl font-bold mt-1 ${scoreColor}`} data-testid="audit-score">
