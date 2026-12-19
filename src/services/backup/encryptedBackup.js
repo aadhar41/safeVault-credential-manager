@@ -155,6 +155,6 @@ export async function parseAndDecryptBackup(rawText, backupPassword) {
 
   return {
     isLegacyPlaintext: false,
-    records: decrypted.records.filter(validateRecordSchema),
+    records: importedList.filter(validateRecordSchema),
   };
 }
