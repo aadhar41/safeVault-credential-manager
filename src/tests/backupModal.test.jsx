@@ -79,6 +79,7 @@ describe('Koshak Backup Modal', () => {
     nativeExport.writeFile.mockResolvedValue({ uri: 'file:///cache/koshak-backup.json' });
     nativeExport.share.mockResolvedValue({ activityType: '' });
     const onClose = vi.fn();
+    const onExternalActivityChange = vi.fn();
 
     render(
       <BackupModal
@@ -87,6 +88,7 @@ describe('Koshak Backup Modal', () => {
         kdfIterations={1000}
         onImportRecords={vi.fn()}
         onClose={onClose}
+        onExternalActivityChange={onExternalActivityChange}
       />
     );
 
@@ -111,12 +113,15 @@ describe('Koshak Backup Modal', () => {
       }));
       expect(onClose).toHaveBeenCalledOnce();
     });
+    expect(onExternalActivityChange).toHaveBeenNthCalledWith(1, true);
+    expect(onExternalActivityChange).toHaveBeenLastCalledWith(false);
   });
 
   it('reports native file-write failures without closing the export dialog', async () => {
     nativeExport.isNativePlatform.mockReturnValue(true);
     nativeExport.writeFile.mockRejectedValue(new Error('Device storage is unavailable.'));
     const onClose = vi.fn();
+    const onExternalActivityChange = vi.fn();
 
     render(
       <BackupModal
@@ -125,6 +130,7 @@ describe('Koshak Backup Modal', () => {
         kdfIterations={1000}
         onImportRecords={vi.fn()}
         onClose={onClose}
+        onExternalActivityChange={onExternalActivityChange}
       />
     );
 
@@ -140,6 +146,7 @@ describe('Koshak Backup Modal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Unable to share the backup/i);
     expect(nativeExport.share).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    expect(onExternalActivityChange).toHaveBeenLastCalledWith(false);
   });
 
   it('loads, decrypts, and imports a selected encrypted backup', async () => {
