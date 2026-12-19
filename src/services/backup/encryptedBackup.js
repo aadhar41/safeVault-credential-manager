@@ -149,12 +149,15 @@ export async function parseAndDecryptBackup(rawText, backupPassword) {
   }
 
   const decrypted = JSON.parse(decoder.decode(plainBuffer));
-  if (!Array.isArray(decrypted?.records)) {
+  const importedList = Array.isArray(decrypted?.records)
+    ? decrypted.records
+    : decrypted?.credentials;
+  if (!Array.isArray(importedList)) {
     throw new Error('Decrypted backup payload is missing records.');
   }
 
   return {
     isLegacyPlaintext: false,
-    records: decrypted.records.filter(validateRecordSchema),
+    records: importedList.filter(validateRecordSchema),
   };
 }
