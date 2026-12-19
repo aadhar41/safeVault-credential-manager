@@ -84,7 +84,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
   const [showPassword, setShowPassword] = useState({});
   const [backupModalMode, setBackupModalMode] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
-  const [isPickingFile, setIsPickingFile] = useState(false);
+  const [isExternalActivity, setIsExternalActivity] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [credentialSaving, setCredentialSaving] = useState(false);
   const [settingsTab, setSettingsTab] = useState('general');
@@ -146,17 +146,17 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
     isUnlocked: Boolean(dek),
     timeoutMs: Number(autoLockSetting) || autoLockMs,
     onLock: lockVault,
-    suspendBackgroundLock: isPickingFile,
+    suspendBackgroundLock: isExternalActivity,
   });
 
   React.useEffect(() => {
-    if (!isPickingFile) return undefined;
+    if (!isExternalActivity) return undefined;
     const resumeLock = () => {
-      setTimeout(() => setIsPickingFile(false), 800);
+      setTimeout(() => setIsExternalActivity(false), 800);
     };
     window.addEventListener('focus', resumeLock);
     return () => window.removeEventListener('focus', resumeLock);
-  }, [isPickingFile]);
+  }, [isExternalActivity]);
 
   const handleCopyField = async (fieldKey, textValue, autoClearMs = Number(clipboardSetting)) => {
     try {
@@ -1108,14 +1108,14 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                   </button>
                 </div>
               ))}
-              <label onPointerDown={() => setIsPickingFile(true)} onClick={() => setIsPickingFile(true)} className="mt-2 flex cursor-pointer items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-white px-4 py-4 text-slate-500 transition-colors hover:border-[#B39256] hover:text-[#0E1726]">
+              <label onPointerDown={() => setIsExternalActivity(true)} onClick={() => setIsExternalActivity(true)} className="mt-2 flex cursor-pointer items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-white px-4 py-4 text-slate-500 transition-colors hover:border-[#B39256] hover:text-[#0E1726]">
                 <Plus size={20} />
                 <span className="text-sm font-semibold">Upload File</span>
                 <input
                   type="file"
                   multiple
                   className="hidden"
-                  onClick={() => setIsPickingFile(true)}
+                  onClick={() => setIsExternalActivity(true)}
                   onChange={(e) => {
                     handleFileUpload(e);
                     e.target.value = '';
@@ -1726,6 +1726,7 @@ const App = ({ kdfIterations, autoLockMs = DEFAULT_AUTO_LOCK_MS }) => {
                   kdfIterations={kdfIterations}
                   onImportRecords={handleMergedImport}
                   onClose={() => setBackupModalMode(null)}
+                  onExternalActivityChange={setIsExternalActivity}
                 />
               )}
             </>

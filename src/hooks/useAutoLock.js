@@ -28,11 +28,14 @@ export function useAutoLock({
 
     const resetTimer = () => {
       if (timerRef.current) clearTimeout(timerRef.current);
-      if (timeoutMs && timeoutMs > 0) {
-        timerRef.current = setTimeout(() => {
-          onLockRef.current?.();
-        }, timeoutMs);
+      timerRef.current = null;
+      if (suspendRef.current || !timeoutMs || timeoutMs <= 0) {
+        return;
       }
+
+      timerRef.current = setTimeout(() => {
+        onLockRef.current?.();
+      }, timeoutMs);
     };
 
     const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
@@ -80,5 +83,5 @@ export function useAutoLock({
         removeCapListener(capListener);
       }
     };
-  }, [isUnlocked, timeoutMs, lockOnBackground]);
+  }, [isUnlocked, timeoutMs, lockOnBackground, suspendBackgroundLock]);
 }

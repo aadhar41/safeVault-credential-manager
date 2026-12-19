@@ -14,6 +14,7 @@ const BackupModal = ({
   kdfIterations,
   onImportRecords,
   onClose,
+  onExternalActivityChange,
 }) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -32,6 +33,7 @@ const BackupModal = ({
   }, [exportedBackup]);
 
   const handleFileSelect = (event) => {
+    onExternalActivityChange?.(false);
     setError('');
     setRawFileContent('');
     setFileName('');
@@ -99,9 +101,12 @@ const BackupModal = ({
       return;
     }
 
+    const isNativePlatform = Capacitor.isNativePlatform();
     setError('');
+    onExternalActivityChange?.(true);
+
     try {
-      if (Capacitor.isNativePlatform()) {
+      if (isNativePlatform) {
         const savedFile = await Filesystem.writeFile({
           path: exportedBackup.fileName,
           data: exportedBackup.content,
@@ -124,6 +129,8 @@ const BackupModal = ({
       if (shareError?.name !== 'AbortError') {
         setError('Unable to share the backup. Download the encrypted file instead.');
       }
+    } finally {
+      onExternalActivityChange?.(false);
     }
   };
 
@@ -216,13 +223,17 @@ const BackupModal = ({
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                 Backup File (.json)
               </label>
-              <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#D6BA82]/40 bg-[#162338] px-4 py-3 text-xs font-semibold text-slate-300 hover:border-[#D6BA82]">
+              <label
+                onPointerDown={() => onExternalActivityChange?.(true)}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#D6BA82]/40 bg-[#162338] px-4 py-3 text-xs font-semibold text-slate-300 hover:border-[#D6BA82]"
+              >
                 <Upload size={16} className="text-[#D6BA82]" />
                 <span className="truncate">{fileName || 'Choose backup file...'}</span>
                 <input
                   type="file"
                   accept=".json,application/json"
                   aria-label="Choose backup file"
+                  onClick={() => onExternalActivityChange?.(true)}
                   onChange={handleFileSelect}
                   className="hidden"
                 />
